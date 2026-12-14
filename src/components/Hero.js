@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowRightIcon } from "./icons";
 
 export default function Hero() {
@@ -27,7 +28,10 @@ export default function Hero() {
               Start with a plan
               <ArrowRightIcon className="h-4 w-4" />
             </a>
-            <a href="#map" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10">
+            <Link href="/tenant" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10">
+              Browse homes to view
+            </Link>
+            <a href="#map" className="inline-flex items-center gap-2 rounded-full px-2 py-3 text-sm font-semibold text-indigo-300 transition-colors hover:text-indigo-200">
               Explore the map
             </a>
           </div>

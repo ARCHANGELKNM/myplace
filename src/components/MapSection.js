@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { MapPinIcon, SearchIcon } from "./icons";
 import { properties } from "@/data/properties";
 
@@ -52,7 +53,7 @@ export default function MapSection() {
             </button>
           </form>
           <ul className="mt-10 space-y-3">
-            {properties.map((p) => (
+            {properties.slice(0, 4).map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
@@ -72,6 +73,12 @@ export default function MapSection() {
                   </span>
                   <span className="mt-1 block text-xs font-medium text-emerald-400">{p.rent}</span>
                 </button>
+                <Link
+                  href={`/tenant/${p.id}`}
+                  className="mt-1.5 inline-block pl-1 text-xs font-semibold text-indigo-300 underline-offset-2 hover:text-indigo-200 hover:underline"
+                >
+                  View photos &amp; book a viewing →
+                </Link>
               </li>
             ))}
           </ul>
