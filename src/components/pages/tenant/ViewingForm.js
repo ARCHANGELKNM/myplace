@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarIcon, CheckIcon } from "./icons";
+import { CalendarIcon, CheckIcon } from "@/components/shared/icons";
 
 const timeSlots = ["10:00 AM", "11:30 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:30 PM"];
 

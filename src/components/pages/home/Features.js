@@ -1,4 +1,4 @@
-import { CheckIcon, ClipboardListIcon, DollarSignIcon, MapPinIcon, PiggyBankIcon } from "./icons";
+import { CheckIcon, ClipboardListIcon, DollarSignIcon, MapPinIcon, PiggyBankIcon } from "@/components/shared/icons";
 
 const features = [
   {
@@ -25,7 +25,7 @@ const features = [
 
 export default function Features() {
   return (
-    <section id="features" className="bg-slate-50 px-6 py-24">
+    <section id="features" className="scroll-mt-20 bg-slate-50 px-6 py-24">
       <div className="mx-auto max-w-6xl">
         <div className="rise mx-auto max-w-2xl text-center">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-600">Why Nestora</p>

@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { ArrowRightIcon } from "./icons";
+import { ArrowRightIcon } from "@/components/shared/icons";
+import GoogleMap from "@/components/shared/GoogleMap";
 
 export default function Hero() {
   return (
@@ -28,10 +28,7 @@ export default function Hero() {
               Start with a plan
               <ArrowRightIcon className="h-4 w-4" />
             </a>
-            <Link href="/tenant" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10">
-              Browse homes to view
-            </Link>
-            <a href="#map" className="inline-flex items-center gap-2 rounded-full px-2 py-3 text-sm font-semibold text-indigo-300 transition-colors hover:text-indigo-200">
+            <a href="#map" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10">
               Explore the map
             </a>
           </div>
@@ -51,14 +48,13 @@ export default function Hero() {
           </dl>
         </div>
         <div className="relative hidden lg:block">
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl">
-            <iframe
-              src="https://maps.google.com/maps?q=40.7128,-74.006&output=embed&z=14"
-              title="Map showing a sample property"
-              className="aspect-video w-full"
-              allowFullScreen
-            />
-          </div>
+          <GoogleMap
+            query="40.7128,-74.006"
+            zoom={14}
+            title="Map showing a sample property"
+            wrapperClassName="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl"
+            iframeClassName="aspect-video w-full border-0 block"
+          />
         </div>
       </div>
     </section>

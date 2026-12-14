@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
-import PropertyGallery from "@/components/PropertyGallery";
-import PropertyCard from "@/components/PropertyCard";
-import ViewingForm from "@/components/ViewingForm";
+import Nav from "@/components/pages/home/Nav";
+import Footer from "@/components/pages/home/Footer";
+import PropertyGallery from "@/components/pages/tenant/PropertyGallery";
+import PropertyCard from "@/components/pages/tenant/PropertyCard";
+import ViewingForm from "@/components/pages/tenant/ViewingForm";
+import DistanceFromYou from "@/components/pages/tenant/DistanceFromYou";
 import {
   ArrowLeftIcon,
   BathIcon,
@@ -14,8 +15,9 @@ import {
   MapPinIcon,
   PawIcon,
   RulerIcon,
-} from "@/components/icons";
+} from "@/components/shared/icons";
 import { getProperty, properties } from "@/data/properties";
+import GoogleMap, { mapsQueryForProperty } from "@/components/shared/GoogleMap";
 
 export function generateStaticParams() {
   return properties.map((p) => ({ id: p.id }));
@@ -161,13 +163,16 @@ export default async function PropertyViewingPage({ params }) {
                     {property.address}, {property.city} — exact address, right on the map.
                   </p>
                 </div>
-                <iframe
-                  src={`https://maps.google.com/maps?q=${property.lat},${property.lng}&output=embed&z=15`}
+                <GoogleMap
+                  query={mapsQueryForProperty(property)}
+                  zoom={15}
                   title={`Map showing ${property.name} at ${property.address}, ${property.city}`}
-                  className="aspect-[16/9] w-full border-0"
-                  allowFullScreen
-                  loading="lazy"
+                  wrapperClassName="relative aspect-[16/9] w-full bg-slate-100"
+                  showOpenLink
                 />
+                <div className="border-t border-slate-100 p-6 sm:px-8">
+                  <DistanceFromYou property={property} />
+                </div>
               </section>
             </div>
 

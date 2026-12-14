@@ -3,9 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { properties } from "@/data/properties";
-import PropertyCard from "./PropertyCard";
-import { useShortlist } from "./useShortlist";
-import { HeartIcon, MapPinIcon, SearchIcon } from "./icons";
+import PropertyCard from "@/components/pages/tenant/PropertyCard";
+import { useShortlist } from "@/components/shared/useShortlist";
+import { HeartIcon, MapPinIcon, SearchIcon } from "@/components/shared/icons";
+import GoogleMap from "@/components/shared/GoogleMap";
+import { distanceMiles, formatDistance } from "@/components/shared/geo";
+import { useUserLocation } from "@/components/shared/useUserLocation";
 
 const types = ["All", ...new Set(properties.map((p) => p.type))];
 const sortOptions = [
@@ -26,6 +29,9 @@ export default function TenantExplorer({ initialQuery = "" }) {
   const [shortlistOnly, setShortlistOnly] = useState(false);
   const [sort, setSort] = useState("featured");
   const [activeId, setActiveId] = useState(properties[0].id);
+  const [centerOverride, setCenterOverride] = useState(null);
+  const { location: userLocation, status: geoStatus, locate: locateDevice } =
+    useUserLocation({ autoIfGranted: true });
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,13 +62,45 @@ export default function TenantExplorer({ initialQuery = "" }) {
       case "sqft-desc":
         sorted.sort((a, b) => b.sqft - a.sqft);
         break;
+      case "distance":
+        if (userLocation) {
+          sorted.sort((a, b) => distanceMiles(userLocation, a) - distanceMiles(userLocation, b));
+        }
+        break;
       default:
         sorted.sort((a, b) => Number(b.featured) - Number(a.featured));
     }
     return sorted;
-  }, [query, type, minBeds, maxRent, petsOnly, shortlistOnly, sort, shortlistedIds]);
+  }, [query, type, minBeds, maxRent, petsOnly, shortlistOnly, sort, shortlistedIds, userLocation]);
 
   const active = results.find((p) => p.id === activeId) || results[0] || null;
+
+  const mapOrigin = useMemo(
+    () => userLocation || (active ? { lat: active.lat, lng: active.lng } : null),
+    [userLocation, active]
+  );
+  const mapCenter = centerOverride || mapOrigin;
+  const mapZoom = centerOverride || !userLocation ? 14 : 11;
+
+  const nearbyVacant = useMemo(() => {
+    if (!mapOrigin) return [];
+    return properties
+      .filter((p) => !p.status || p.status === "vacant")
+      .map((p) => ({ property: p, distance: distanceMiles(mapOrigin, p) }))
+      .sort((a, b) => a.distance - b.distance);
+  }, [mapOrigin]);
+
+  function locateMe() {
+    locateDevice(() => {
+      setCenterOverride(null);
+      setSort("distance");
+    });
+  }
+
+  function handleSelect(prop) {
+    setActiveId(prop.id);
+    if (userLocation) setCenterOverride({ lat: prop.lat, lng: prop.lng });
+  }
 
   function clearFilters() {
     setQuery("");
@@ -81,8 +119,20 @@ export default function TenantExplorer({ initialQuery = "" }) {
     "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none";
 
   return (
-    <section className="bg-slate-50 px-6 py-12">
+    <section className="bg-slate-50 px-6 py-8">
       <div className="mx-auto max-w-6xl">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Vacant properties to view</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Exact addresses and distance on the map — shortlist a home, then book a viewing.
+            </p>
+          </div>
+          <p className="text-sm text-slate-500">
+            <span className="font-semibold text-slate-900">{nearbyVacant.length}</span> vacant now
+          </p>
+        </div>
+
         {/* Filters */}
         <form
           onSubmit={(e) => e.preventDefault()}
@@ -152,7 +202,10 @@ export default function TenantExplorer({ initialQuery = "" }) {
                 className={selectClass}
                 aria-label="Sort results"
               >
-                {sortOptions.map((o) => (
+                {(userLocation
+                  ? [{ value: "distance", label: "Nearest to me" }, ...sortOptions]
+                  : sortOptions
+                ).map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
@@ -245,46 +298,109 @@ export default function TenantExplorer({ initialQuery = "" }) {
                   key={p.id}
                   property={p}
                   selected={active?.id === p.id}
-                  onSelect={(prop) => setActiveId(prop.id)}
+                  onSelect={handleSelect}
                 />
               ))}
             </div>
 
-            {/* Map panel */}
-            <aside className="lg:sticky lg:top-24" aria-label="Map of selected property">
+            {/* Nearby vacant properties map panel */}
+            <aside className="lg:sticky lg:top-24" aria-label="Vacant properties near you">
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                {active ? (
+                {mapCenter ? (
                   <>
-                    <iframe
-                      key={`${active.lat},${active.lng}`}
-                      src={`https://maps.google.com/maps?q=${active.lat},${active.lng}&output=embed&z=14`}
-                      title={`Map showing ${active.name}`}
-                      className="aspect-[4/3] w-full border-0"
-                      allowFullScreen
-                      loading="lazy"
+                    <GoogleMap
+                      key={`${mapCenter.lat},${mapCenter.lng}-${mapZoom}`}
+                      query={`${mapCenter.lat},${mapCenter.lng}`}
+                      zoom={mapZoom}
+                      title={
+                        userLocation && !centerOverride
+                          ? "Map centred on your location"
+                          : `Map showing ${active?.name ?? "selected property"}`
+                      }
+                      wrapperClassName="relative aspect-[4/3] w-full bg-slate-100"
+                      showOpenLink
+                      openLinkLabel={userLocation && !centerOverride ? "Open my location in Google Maps" : "Open in Google Maps"}
                     />
                     <div className="p-5">
-                      <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">
-                        Now viewing on map
-                      </p>
-                      <h3 className="mt-1.5 font-semibold text-slate-900">{active.name}</h3>
-                      <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
-                        <MapPinIcon className="h-4 w-4 shrink-0 text-indigo-500" />
-                        {active.address}, {active.city}
-                      </p>
-                      <div className="mt-4 flex items-center justify-between">
-                        <span className="text-lg font-bold text-slate-900">{active.rent}</span>
-                        <Link
-                          href={`/tenant/${active.id}`}
-                          className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600">
+                          {userLocation ? "Vacant near you" : "Vacant nearby"}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={locateMe}
+                          disabled={geoStatus === "locating"}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:opacity-60"
                         >
-                          View &amp; book viewing
-                        </Link>
+                          <MapPinIcon className="h-3.5 w-3.5" />
+                          {geoStatus === "locating"
+                            ? "Locating…"
+                            : userLocation && !centerOverride
+                              ? "Near me ✓"
+                              : "Near me"}
+                        </button>
                       </div>
-                      <p className="mt-3 text-xs leading-5 text-slate-400">
-                        Click any property card to move the pin. Exact street address is shown
-                        above — no hidden locations.
+
+                      <p className="mt-2 text-xs leading-5 text-slate-500" role="status">
+                        {geoStatus === "denied" &&
+                          "Location permission denied — distances are from the selected property instead."}
+                        {geoStatus === "unsupported" &&
+                          "This browser can't share location — distances are from the selected property instead."}
+                        {userLocation &&
+                          (centerOverride
+                            ? "Showing the selected home. Tap “Near me” to recenter on you."
+                            : "Sorted by straight-line distance from you. Tap a home to pin it on the map.")}
+                        {!userLocation && geoStatus !== "denied" && geoStatus !== "unsupported" &&
+                          `Nearest vacant homes to ${active ? active.name : "your selection"}. Tap “Near me” to sort by your location.`}
                       </p>
+
+                      <ul className="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1">
+                        {nearbyVacant.map(({ property: p, distance }) => (
+                          <li key={p.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelect(p)}
+                              aria-pressed={active?.id === p.id}
+                              className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                                active?.id === p.id
+                                  ? "border-indigo-500 bg-indigo-50/60"
+                                  : "border-slate-200 hover:border-indigo-300"
+                              }`}
+                            >
+                              <MapPinIcon className="h-4 w-4 shrink-0 text-indigo-500" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-semibold text-slate-900">
+                                  {p.name}
+                                </span>
+                                <span className="block text-xs text-slate-500">
+                                  {p.address}, {p.city}
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-right">
+                                <span className="block text-sm font-bold text-slate-900">{p.rent}</span>
+                                <span className="block text-xs font-medium text-emerald-600">
+                                  {formatDistance(distance)}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+
+                      {active && (
+                        <div className="mt-5 border-t border-slate-100 pt-4">
+                          <h3 className="font-semibold text-slate-900">{active.name}</h3>
+                          <p className="mt-1 text-sm text-slate-500">
+                            Available {active.available} · {active.beds} bd · {active.baths} ba
+                          </p>
+                          <Link
+                            href={`/tenant/${active.id}`}
+                            className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                          >
+                            View &amp; book viewing — {active.rent}
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   </>
                 ) : (

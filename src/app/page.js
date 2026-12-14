@@ -1,10 +1,10 @@
-import Nav from "@/components/Nav";
-import Hero from "@/components/Hero";
-import Features from "@/components/Features";
-import HowItWorks from "@/components/HowItWorks";
-import Plans from "@/components/Plans";
-import MapSection from "@/components/MapSection";
-import Footer from "@/components/Footer";
+import Nav from "@/components/pages/home/Nav";
+import Hero from "@/components/pages/home/Hero";
+import Features from "@/components/pages/home/Features";
+import HowItWorks from "@/components/pages/home/HowItWorks";
+import Plans from "@/components/pages/home/Plans";
+import MapSection from "@/components/pages/home/MapSection";
+import Footer from "@/components/pages/home/Footer";
 
 export default function Home() {
   return (

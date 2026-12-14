@@ -1,6 +1,6 @@
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
-import LandlordDashboard from "@/components/LandlordDashboard";
+import Nav from "@/components/pages/home/Nav";
+import Footer from "@/components/pages/home/Footer";
+import LandlordDashboard from "@/components/pages/landlord/LandlordDashboard";
 
 export const metadata = {
   title: "Landlord dashboard — Nestora",

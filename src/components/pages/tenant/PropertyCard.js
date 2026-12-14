@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { BathIcon, BedIcon, HeartIcon, MapPinIcon, PawIcon, RulerIcon } from "./icons";
-import { useShortlist } from "./useShortlist";
+import { BathIcon, BedIcon, HeartIcon, MapPinIcon, PawIcon, RulerIcon } from "@/components/shared/icons";
+import { useShortlist } from "@/components/shared/useShortlist";
 
 export default function PropertyCard({ property: p, selected = false, onSelect }) {
   const { ids, toggle } = useShortlist();
@@ -70,7 +70,7 @@ export default function PropertyCard({ property: p, selected = false, onSelect }
 
         <dl className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
           <span className="inline-flex items-center gap-1.5">
-            <BedIcon className="h-4 w-4 text-slate-400" />
+            <BedIcon className=" h-4 w-4 text-slate-400" />
             {p.beds} bd
           </span>
           <span className="inline-flex items-center gap-1.5">
