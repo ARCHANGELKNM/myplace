@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
+import { LoginLink, RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { CalendarIcon, CheckIcon } from "@/components/shared/icons";
+import { ROLE_KEYS, setIntendedRoleCookie } from "@/lib/roles";
+import { getDisplayName } from "@/lib/userDisplay";
 
 const timeSlots = ["10:00 AM", "11:30 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:30 PM"];
 
@@ -10,6 +14,7 @@ const inputClass =
 
 export default function ViewingForm({ property }) {
   const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const { user, isAuthenticated, isLoading } = useKindeBrowserClient();
   const [submitted, setSubmitted] = useState(null);
   const [form, setForm] = useState({
     name: "",
@@ -20,6 +25,17 @@ export default function ViewingForm({ property }) {
     message: "",
   });
 
+  const [prefilledUserId, setPrefilledUserId] = useState(null);
+
+  if (user && prefilledUserId !== user.id) {
+    setPrefilledUserId(user.id);
+    setForm((f) => ({
+      ...f,
+      name: f.name || getDisplayName(user),
+      email: f.email || user.email || "",
+    }));
+  }
+
   function update(field) {
     return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   }
@@ -29,7 +45,7 @@ export default function ViewingForm({ property }) {
     const reference = `NST-${property.id.toUpperCase()}-${Math.abs(
       [...(form.name + form.date + form.time)].reduce((acc, c) => acc + c.charCodeAt(0), 0) % 9000 + 1000
     )}`;
-    const booking = { ...form, propertyId: property.id, reference, createdAt: new Date().toISOString() };
+    const booking = { ...form, propertyId: property.id, reference, userId: user?.id ?? null, createdAt: new Date().toISOString() };
 
     try {
       const existing = JSON.parse(window.localStorage.getItem("nestora-viewings") || "[]");
@@ -88,6 +104,32 @@ export default function ViewingForm({ property }) {
       <p className="mt-1.5 text-sm text-slate-500">
         Free, no obligation. Pick a time — the landlord confirms by email.
       </p>
+      {!isLoading &&
+        (isAuthenticated && user ? (
+          <p className="mt-2 text-xs leading-5 text-slate-500" role="status">
+            Signed in as <span className="font-medium text-slate-700">{user.email}</span> — your
+            name and email are pre-filled from your account.
+          </p>
+        ) : (
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            Have an account?{" "}
+            <LoginLink
+              postLoginRedirectURL={`/tenant/${property.id}`}
+              className="font-medium text-indigo-600 underline-offset-2 hover:underline"
+            >
+              Log in
+            </LoginLink>{" "}
+            to pre-fill your details, or{" "}
+            <RegisterLink
+              postLoginRedirectURL={`/onboarding?next=${encodeURIComponent(`/tenant/${property.id}`)}`}
+              onClick={() => setIntendedRoleCookie(ROLE_KEYS.TENANT)}
+              className="font-medium text-indigo-600 underline-offset-2 hover:underline"
+            >
+              create an account
+            </RegisterLink>
+            .
+          </p>
+        ))}
 
       <div className="mt-5 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">

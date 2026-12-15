@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
+import { LoginLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { properties } from "@/data/properties";
 import PropertyCard from "@/components/pages/tenant/PropertyCard";
 import { useShortlist } from "@/components/shared/useShortlist";
@@ -21,6 +23,7 @@ const sortOptions = [
 
 export default function TenantExplorer({ initialQuery = "" }) {
   const { ids: shortlistedIds } = useShortlist();
+  const { isAuthenticated, isLoading: authLoading } = useKindeBrowserClient();
   const [query, setQuery] = useState(initialQuery);
   const [type, setType] = useState("All");
   const [minBeds, setMinBeds] = useState(0);
@@ -252,6 +255,9 @@ export default function TenantExplorer({ initialQuery = "" }) {
               <HeartIcon className="h-4 w-4" filled={shortlistOnly} />
               Shortlisted ({shortlistedIds.length})
             </button>
+            {!authLoading && isAuthenticated && (
+              <span className="text-xs text-slate-400">Saved to your account on this device</span>
+            )}
           </div>
         </form>
 
@@ -282,6 +288,17 @@ export default function TenantExplorer({ initialQuery = "" }) {
                 ? "Tap the heart on any property to shortlist it here for your viewing shortlist."
                 : "Try widening your price range, removing a bedroom minimum, or clearing the search."}
             </p>
+            {!authLoading && !isAuthenticated && (
+              <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+                <LoginLink
+                  postLoginRedirectURL="/tenant"
+                  className="font-medium text-indigo-600 underline-offset-2 hover:underline"
+                >
+                  Log in
+                </LoginLink>{" "}
+                and your shortlist is kept separate per account on this device.
+              </p>
+            )}
             <button
               type="button"
               onClick={clearFilters}

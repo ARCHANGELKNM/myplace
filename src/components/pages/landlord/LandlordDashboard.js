@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import {
   BathIcon,
   BedIcon,
@@ -13,8 +14,14 @@ import GoogleMap, {
   mapsQueryForProperty,
 } from "@/components/shared/GoogleMap";
 import { useUserLocation } from "@/components/shared/useUserLocation";
+import { getDisplayName } from "@/lib/userDisplay";
+import { roleLabel } from "@/lib/roles";
 
 const STORAGE_KEY = "nestora-landlord-properties";
+
+function storageKeyFor(userId) {
+  return userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY;
+}
 const PROPERTY_TYPES = ["Villa", "Loft", "House", "Apartment"];
 const MAX_IMAGES = 6;
 const MAX_FILE_SIZE_MB = 5;
@@ -38,9 +45,9 @@ function propertyId(name, count) {
   return slug || `property-${count + 1}`;
 }
 
-function loadProperties() {
+function loadProperties(storageKey) {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return initialProperties;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : initialProperties;
@@ -49,9 +56,9 @@ function loadProperties() {
   }
 }
 
-function saveProperties(list) {
+function saveProperties(list, storageKey) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    window.localStorage.setItem(storageKey, JSON.stringify(list));
   } catch {
     // storage unavailable — state still works in this tab
   }
@@ -406,16 +413,17 @@ function PropertyDialog({
   );
 }
 
-export default function LandlordDashboard() {
-  const [list, setList] = useState(loadProperties);
+export default function LandlordDashboard({ user, roleKeys = [] }) {
+  const storageKey = storageKeyFor(user?.id);
+  const [list, setList] = useState(() => loadProperties(storageKey));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogProperty, setDialogProperty] = useState(null);
   const addFileInputRef = useRef(null);
   const editFileInputRef = useRef(null);
 
   useEffect(() => {
-    saveProperties(list);
-  }, [list]);
+    saveProperties(list, storageKey);
+  }, [list, storageKey]);
 
   const totalMonthlyRent = list.reduce((sum, p) => sum + toMonthlyRent(p), 0);
   const averageMonthlyRent = list.length ? totalMonthlyRent / list.length : 0;
@@ -443,8 +451,44 @@ export default function LandlordDashboard() {
   return (
     <section className="bg-slate-50 px-6 py-24">
       <div className="mx-auto max-w-6xl">
-        
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              {user?.given_name ? `Welcome, ${user.given_name}` : "Landlord dashboard"}
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-500" role="status">
+              {user ? (
+                <>
+                  Signed in as{" "}
+                  <span className="font-medium text-slate-700">{getDisplayName(user)}</span>
+                  {user.email ? <> ({user.email})</> : null} — manage your vacant properties
+                  below.
+                </>
+              ) : (
+                "Manage your vacant properties below."
+              )}
+            </p>
+            {roleKeys.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {roleKeys.map((key) => (
+                  <span
+                    key={key}
+                    className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700"
+                  >
+                    {roleLabel(key)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {user && (
+            <LogoutLink className="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900">
+              Log out
+            </LogoutLink>
+          )}
+        </div>
+
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total properties</p>
             <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{list.length}</p>

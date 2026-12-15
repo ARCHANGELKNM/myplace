@@ -1,5 +1,64 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { ArrowRightIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
+import { getCurrentRoleKeys, getCurrentUser } from "@/lib/auth";
+import { LANDLORD_ROLES, hasAnyRole } from "@/lib/roles";
+
+const primaryClass =
+  "inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200";
+const secondaryClass =
+  "inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10";
+
+function DefaultCtas() {
+  return (
+    <>
+      <RegisterLink className={primaryClass}>
+        Create your free account
+        <ArrowRightIcon className="h-4 w-4" />
+      </RegisterLink>
+      <a href="#map" className={secondaryClass}>
+        Explore the map
+      </a>
+    </>
+  );
+}
+
+async function HeroCtas() {
+  const user = await getCurrentUser();
+
+  if (user) {
+    const roleKeys = await getCurrentRoleKeys();
+    if (hasAnyRole(roleKeys, LANDLORD_ROLES)) {
+      return (
+        <>
+          <Link href="/landlord/dashboard" className={primaryClass}>
+            Go to your dashboard
+            <ArrowRightIcon className="h-4 w-4" />
+          </Link>
+          <Link href="/tenant" className={secondaryClass}>
+            Browse properties
+          </Link>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <Link href="/onboarding?next=%2Flandlord%2Fdashboard" className={primaryClass}>
+          Finish account setup
+          <ArrowRightIcon className="h-4 w-4" />
+        </Link>
+        <Link href="/tenant" className={secondaryClass}>
+          Browse properties
+        </Link>
+      </>
+    );
+  }
+
+  return <DefaultCtas />;
+}
 
 export default function Hero() {
   return (
@@ -24,13 +83,9 @@ export default function Hero() {
             and shortlist them — with transparent pricing that starts cheap.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
-            <a href="#plans" className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200">
-              Start with a plan
-              <ArrowRightIcon className="h-4 w-4" />
-            </a>
-            <a href="#map" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-white/10">
-              Explore the map
-            </a>
+            <Suspense fallback={<DefaultCtas />}>
+              <HeroCtas />
+            </Suspense>
           </div>
           <dl className="mt-14 grid grid-cols-3 gap-6">
             <div>

@@ -1,4 +1,5 @@
-import { ArrowRightIcon, CheckIcon } from "@/components/shared/icons";
+import { CheckIcon } from "@/components/shared/icons";
+import PlanCta from "@/components/pages/home/PlanCta";
 
 const plans = [
   {
@@ -83,17 +84,7 @@ export default function Plans() {
                   </li>
                 ))}
               </ul>
-              <a
-                href="#map"
-                className={`mt-8 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-colors ${
-                  p.featured
-                    ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                    : "border border-slate-300 text-slate-900 hover:bg-slate-50"
-                }`}
-              >
-                {p.cta}
-                <ArrowRightIcon className="h-4 w-4" />
-              </a>
+              <PlanCta featured={p.featured} label={p.cta} />
             </div>
           ))}
         </div>

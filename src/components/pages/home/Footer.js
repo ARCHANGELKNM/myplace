@@ -1,4 +1,5 @@
 import { HomeIcon } from "@/components/shared/icons";
+import FooterAuth from "@/components/pages/home/FooterAuth";
 
 export default function Footer() {
   return (
@@ -14,6 +15,7 @@ export default function Footer() {
           <a href="#features" className="transition-colors hover:text-white">Features</a>
           <a href="#plans" className="transition-colors hover:text-white">Plans</a>
           <a href="#map" className="transition-colors hover:text-white">Map</a>
+          <FooterAuth />
         </div>
         <p className="text-sm">© Nestora. List vacant properties. Find tenants.</p>
       </div>
