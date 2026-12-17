@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { TIME_SLOTS } from "./timeSlots.js";
 
-export const TIME_SLOTS = ["10:00 AM", "11:30 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:30 PM"];
+export { TIME_SLOTS };
 
 const optionalDate = z
   .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD"), z.null(), z.undefined()])

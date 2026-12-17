@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db/index.js";
 import { getCurrentUser } from "@/lib/auth.js";
 import { getDbUser } from "@/lib/dbUser.js";
@@ -87,13 +87,17 @@ export const GET = handle(async (request) => {
     return json({ viewings: await withProperties(rows) });
   }
 
-  // Account-linked requests the signed-in tenant made (pending included).
-  // Also include unlinked requests matching the account email, so the
-  // signed-out form flow still surfaces in "my viewings" after login.
+  // Requests linked to the account, plus unlinked ones made with the
+  // account's email while signed out (contactEmail is stored lowercased).
   const rows = await db
     .select()
     .from(schema.viewings)
-    .where(eq(schema.viewings.tenantId, user.id))
+    .where(
+      or(
+        eq(schema.viewings.tenantId, user.id),
+        eq(schema.viewings.contactEmail, user.email),
+      ),
+    )
     .orderBy(desc(schema.viewings.requestedDate), desc(schema.viewings.createdAt));
   return json({ viewings: await withProperties(rows) });
 });

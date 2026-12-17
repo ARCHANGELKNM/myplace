@@ -6,7 +6,7 @@ import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { LoginLink, LogoutLink, PortalLink, RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { HomeIcon } from "@/components/shared/icons";
 import { getDisplayName, getInitials } from "@/lib/userDisplay";
-import { LANDLORD_ROLES, ROLE_KEYS, getCookieRoleKeys, hasAnyRole, normalizeRoleKeys, roleLabel, setIntendedRoleCookie } from "@/lib/roles";
+import { LANDLORD_ROLES, ROLE_KEYS, hasAnyRole, normalizeRoleKeys, roleLabel } from "@/lib/roles";
 
 const ONBOARDING_FOR_LANDLORD = "/onboarding?next=%2Flandlord%2Fdashboard";
 
@@ -48,7 +48,8 @@ export default function Nav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const authMenuRef = useRef(null);
   const { user, isAuthenticated, isLoading, getAccessToken } = useKindeBrowserClient();
-  const roleKeys = normalizeRoleKeys([...(getAccessToken()?.roles ?? []), ...getCookieRoleKeys()]);
+  const roleKeys = normalizeRoleKeys(getAccessToken()?.roles);
+  const displayRoleKeys = roleKeys.length > 0 ? roleKeys : isAuthenticated ? [ROLE_KEYS.TENANT] : [];
   const canListProperties = hasAnyRole(roleKeys, LANDLORD_ROLES);
   const portalReturnUrl =
     typeof window !== "undefined" ? `${window.location.origin}/landlord/dashboard` : "/landlord/dashboard";
@@ -153,9 +154,9 @@ export default function Nav() {
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-slate-900">{getDisplayName(user)}</p>
                         {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
-                        {roleKeys.length > 0 ? (
+                        {displayRoleKeys.length > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-1">
-                            {roleKeys.map((key) => (
+                            {displayRoleKeys.map((key) => (
                               <span key={key} className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
                                 {roleLabel(key)}
                               </span>
@@ -193,6 +194,22 @@ export default function Nav() {
                     >
                       Browse properties
                     </Link>
+                    <Link
+                      href="/tenant/account"
+                      onClick={() => setAuthOpen(false)}
+                      className="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      role="menuitem"
+                    >
+                      My shortlist &amp; viewings
+                    </Link>
+                    <Link
+                      href="/onboarding"
+                      onClick={() => setAuthOpen(false)}
+                      className="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      role="menuitem"
+                    >
+                      Your roles
+                    </Link>
                     <PortalLink
                       returnUrl={portalReturnUrl}
                       onClick={() => setAuthOpen(false)}
@@ -229,7 +246,6 @@ export default function Nav() {
             ) : (
               <RegisterLink
                 postLoginRedirectURL="/landlord/dashboard"
-                onClick={() => setIntendedRoleCookie(ROLE_KEYS.LANDLORD)}
                 className={ctaClass}
               >
                 List your property
@@ -290,9 +306,9 @@ export default function Nav() {
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-white">{getDisplayName(user)}</p>
                       {user.email && <p className="truncate text-xs text-slate-400">{user.email}</p>}
-                      {roleKeys.length > 0 ? (
+                      {displayRoleKeys.length > 0 ? (
                         <div className="mt-1 flex flex-wrap gap-1">
-                          {roleKeys.map((key) => (
+                          {displayRoleKeys.map((key) => (
                             <span key={key} className="rounded-full bg-indigo-600/30 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
                               {roleLabel(key)}
                             </span>
@@ -303,6 +319,13 @@ export default function Nav() {
                       )}
                     </div>
                   </div>
+                  <Link
+                    href="/onboarding"
+                    onClick={() => setMobileOpen(false)}
+                    className="block rounded px-3 py-2 text-slate-200 hover:bg-slate-800 hover:text-white"
+                  >
+                    Your roles
+                  </Link>
                   <PortalLink
                     returnUrl={portalReturnUrl}
                     onClick={() => setMobileOpen(false)}

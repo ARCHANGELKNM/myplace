@@ -16,16 +16,36 @@ import {
   PawIcon,
   RulerIcon,
 } from "@/components/shared/icons";
-import { getProperty, properties } from "@/data/properties";
+import { getPropertyBySlug, listProperties } from "@/lib/properties";
 import GoogleMap, { mapsQueryForProperty } from "@/components/shared/GoogleMap";
 
-export function generateStaticParams() {
-  return properties.map((p) => ({ id: p.id }));
+// DB-backed page: allow blocking prerender for known slugs (Cache Components).
+export const instant = false;
+
+export async function generateStaticParams() {
+  try {
+    const properties = await listProperties({ status: "all", limit: 200 });
+    if (properties.length === 0) {
+      // No properties yet (e.g. a fresh build environment). Cache Components
+      // requires at least one param for build-time validation, so fall back to
+      // a placeholder. The page renders a 404 for it via notFound() below.
+      return [{ id: "__placeholder__" }];
+    }
+    return properties.map((p) => ({ id: p.id }));
+  } catch {
+    // Keep the buildable even if the DB is unreachable at build time.
+    return [{ id: "__placeholder__" }];
+  }
 }
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const property = getProperty(id);
+  let property = null;
+  try {
+    property = await getPropertyBySlug(id);
+  } catch {
+    property = null;
+  }
   if (!property) return { title: "Property not found — Nestora" };
   return {
     title: `${property.name} — ${property.rent} | Nestora tenant viewing`,
@@ -35,10 +55,11 @@ export async function generateMetadata({ params }) {
 
 export default async function PropertyViewingPage({ params }) {
   const { id } = await params;
-  const property = getProperty(id);
+  const property = await getPropertyBySlug(id);
   if (!property) notFound();
 
-  const similar = properties
+  const all = await listProperties({ status: "all", limit: 200 });
+  const similar = all
     .filter((p) => p.id !== property.id)
     .sort((a, b) => {
       const score = (p) =>

@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { LoginLink, RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { CalendarIcon, CheckIcon } from "@/components/shared/icons";
-import { ROLE_KEYS, setIntendedRoleCookie } from "@/lib/roles";
+import { TIME_SLOTS } from "@/lib/timeSlots";
 import { getDisplayName } from "@/lib/userDisplay";
 
-const timeSlots = ["10:00 AM", "11:30 AM", "1:00 PM", "2:30 PM", "4:00 PM", "5:30 PM"];
+const timeSlots = TIME_SLOTS;
 
 const inputClass =
   "w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none";
@@ -16,6 +16,8 @@ export default function ViewingForm({ property }) {
   const today = useMemo(() => new Date().toISOString().split("T")[0], []);
   const { user, isAuthenticated, isLoading } = useKindeBrowserClient();
   const [submitted, setSubmitted] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -40,20 +42,38 @@ export default function ViewingForm({ property }) {
     return (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const reference = `NST-${property.id.toUpperCase()}-${Math.abs(
-      [...(form.name + form.date + form.time)].reduce((acc, c) => acc + c.charCodeAt(0), 0) % 9000 + 1000
-    )}`;
-    const booking = { ...form, propertyId: property.id, reference, userId: user?.id ?? null, createdAt: new Date().toISOString() };
-
+    setSubmitting(true);
+    setSubmitError("");
     try {
-      const existing = JSON.parse(window.localStorage.getItem("nestora-viewings") || "[]");
-      window.localStorage.setItem("nestora-viewings", JSON.stringify([...existing, booking]));
-    } catch {
-      // storage unavailable — confirmation still shows below
+      const res = await fetch("/api/viewings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          propertySlug: property.id,
+          name: form.name.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim() || null,
+          date: form.date,
+          time: form.time,
+          message: form.message.trim() || null,
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const detail = payload.details?.[0]?.message;
+        throw new Error(detail || payload.error || "Could not book this viewing. Please try again.");
+      }
+      setSubmitted({
+        ...form,
+        reference: payload.viewing?.reference ?? "",
+      });
+    } catch (err) {
+      setSubmitError(err.message || "Could not book this viewing. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitted(booking);
   }
 
   if (submitted) {
@@ -122,7 +142,6 @@ export default function ViewingForm({ property }) {
             to pre-fill your details, or{" "}
             <RegisterLink
               postLoginRedirectURL={`/onboarding?next=${encodeURIComponent(`/tenant/${property.id}`)}`}
-              onClick={() => setIntendedRoleCookie(ROLE_KEYS.TENANT)}
               className="font-medium text-indigo-600 underline-offset-2 hover:underline"
             >
               create an account
@@ -215,11 +234,18 @@ export default function ViewingForm({ property }) {
         </label>
       </div>
 
+      {submitError && (
+        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {submitError}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="mt-6 w-full rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+        disabled={submitting}
+        className="mt-6 w-full rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        Request this viewing — {property.rent}
+        {submitting ? "Requesting…" : `Request this viewing — ${property.rent}`}
       </button>
       <p className="mt-3 text-center text-xs text-slate-400">
         No payment taken now. Deposit ({property.deposit}) is only due if you proceed.

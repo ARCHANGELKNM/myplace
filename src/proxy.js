@@ -13,6 +13,8 @@ export const config = {
     "/dashboard/:path*",
     "/landlord/dashboard",
     "/landlord/dashboard/:path*",
+    "/tenant/account",
+    "/tenant/account/:path*",
     "/onboarding",
   ],
 };

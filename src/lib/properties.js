@@ -1,17 +1,19 @@
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or } from "drizzle-orm";
-import { getDb, schema } from "@/db/index.js";
+import { getDb, schema } from "../db/index.js";
 
 export function formatMoney(n) {
   return `$${Math.round(Number(n ?? 0)).toLocaleString("en-US")}`;
 }
 
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 export function formatAvailable(availableFrom) {
   if (!availableFrom) return "Now";
   const date = availableFrom instanceof Date ? availableFrom : new Date(availableFrom);
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  today.setUTCHours(0, 0, 0, 0);
   if (date <= today) return "Now";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return `${MONTH_NAMES[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
 /**

@@ -57,22 +57,25 @@ The landlord dashboard (`/dashboard`, `/landlord/dashboard`) requires the `landl
 Enforcement is server-side via `requireRole()` in `src/lib/auth.js` (reading `getRoles()`), with
 Nav/Hero/Plans showing role badges and routing non-landlords to `/onboarding`.
 
-Roles come from two sources, merged by `getCurrentRoleKeys()`:
+Kinde is the only source of truth for roles — there is no role cookie. On `/onboarding`
+("Your roles", linked from the account menu) a signed-in user toggles **tenant** and
+**landlord** independently (either, both, or neither) and the `saveRoles` server action writes
+the changes to Kinde via the Management API (`src/lib/kindeAdmin.js`):
 
-1. **Self-serve (default):** on `/onboarding` the signed-in user picks "I'm a tenant" or "I'm a
-   landlord" themselves — no approval or organization needed. The choice is stored in the
-   `nestora-user-role` cookie (set by the `chooseRole` server action) and unlocks the dashboard
-   immediately for landlords. It's remembered on that browser. Register links can also record
-   intent before redirecting to Kinde (landlord CTAs in Nav/Plans, tenant account creation in
-   the viewing form set the short-lived `nestora-intended-role` cookie); after account creation
-   the user lands on `/onboarding` with that choice pre-highlighted to confirm, and confirming
-   clears the intent cookie.
-2. **Kinde-assigned (authoritative):** roles created in the Kinde dashboard and assigned to a
-   user are read from the access token and always honored. To use these: **Settings → User
-   management → Roles → Add role** with keys `tenant`/`landlord`; **Settings → Applications →
-   your app → Tokens** → switch on the **Roles** claim for access tokens; **Users → select a
-   user → Roles** → switch on `landlord` (the user must belong to an organization there).
-   Applies from the next sign-in.
+- Turning **landlord** on creates a personal organization for that user in Kinde
+  (`nestora:<userId>`) and assigns roles inside it — Kinde only stores roles per organization.
+- **Tenant is the default**: tenant-only users have no org and nothing stored (tenant features
+  are public). Once a personal org exists, the tenant flag is a real stored role there and can
+  be on/off (dual-role users).
+- After saving, the user is sent through an org-context login (`org_code`) so the refreshed
+  token carries their roles; `requireRole()` also sends users whose stored roles qualify but
+  whose session lacks org context through that login instead of looping.
+- Requires an M2M application (`KINDE_MANAGEMENT_CLIENT_ID` / `KINDE_MANAGEMENT_CLIENT_SECRET`
+  in `.env.local`, server-only) and business roles with keys `tenant`/`landlord` in Kinde
+  (**Settings → User management → Roles**), plus the **Roles** claim enabled on access tokens
+  (**Settings → Applications → your app → Tokens**). Without the management credentials the
+  roles page shows a “not configured” state instead of faking a save, and admins can still
+  assign roles by hand in the Kinde dashboard.
 
 ## Admin (Kinde, not in-app)
 

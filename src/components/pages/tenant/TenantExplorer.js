@@ -1,25 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { LoginLink } from "@kinde-oss/kinde-auth-nextjs/components";
-import { properties } from "@/data/properties";
 import PropertyCard from "@/components/pages/tenant/PropertyCard";
 import { useShortlist } from "@/components/shared/useShortlist";
 import { HeartIcon, MapPinIcon, SearchIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
 import { distanceMiles, formatDistance } from "@/components/shared/geo";
 import { useUserLocation } from "@/components/shared/useUserLocation";
-
-const types = ["All", ...new Set(properties.map((p) => p.type))];
-const sortOptions = [
-  { value: "featured", label: "Featured first" },
-  { value: "rent-asc", label: "Rent: low to high" },
-  { value: "rent-desc", label: "Rent: high to low" },
-  { value: "beds-desc", label: "Most bedrooms" },
-  { value: "sqft-desc", label: "Largest first" },
-];
 
 export default function TenantExplorer({ initialQuery = "" }) {
   const { ids: shortlistedIds } = useShortlist();
@@ -31,10 +21,43 @@ export default function TenantExplorer({ initialQuery = "" }) {
   const [petsOnly, setPetsOnly] = useState(false);
   const [shortlistOnly, setShortlistOnly] = useState(false);
   const [sort, setSort] = useState("featured");
-  const [activeId, setActiveId] = useState(properties[0].id);
+  const [properties, setProperties] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [activeId, setActiveId] = useState(null);
   const [centerOverride, setCenterOverride] = useState(null);
   const { location: userLocation, status: geoStatus, locate: locateDevice } =
-    useUserLocation({ autoIfGranted: true });
+    useUserLocation();
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/properties?status=vacant&limit=100");
+        if (!res.ok) throw new Error(`Failed to load properties (${res.status})`);
+        const data = await res.json();
+        if (cancelled) return;
+        setProperties(data.properties ?? []);
+        setActiveId((prev) => prev ?? data.properties?.[0]?.id ?? null);
+      } catch (err) {
+        if (!cancelled) setLoadError(err.message || "Could not load properties.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const types = ["All", ...new Set(properties.map((p) => p.type))];
+  const sortOptions = [
+    { value: "featured", label: "Featured first" },
+    { value: "rent-asc", label: "Rent: low to high" },
+    { value: "rent-desc", label: "Rent: high to low" },
+    { value: "beds-desc", label: "Most bedrooms" },
+    { value: "sqft-desc", label: "Largest first" },
+  ];
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -74,7 +97,7 @@ export default function TenantExplorer({ initialQuery = "" }) {
         sorted.sort((a, b) => Number(b.featured) - Number(a.featured));
     }
     return sorted;
-  }, [query, type, minBeds, maxRent, petsOnly, shortlistOnly, sort, shortlistedIds, userLocation]);
+  }, [query, type, minBeds, maxRent, petsOnly, shortlistOnly, sort, shortlistedIds, userLocation, properties]);
 
   const active = results.find((p) => p.id === activeId) || results[0] || null;
 
@@ -91,7 +114,7 @@ export default function TenantExplorer({ initialQuery = "" }) {
       .filter((p) => !p.status || p.status === "vacant")
       .map((p) => ({ property: p, distance: distanceMiles(mapOrigin, p) }))
       .sort((a, b) => a.distance - b.distance);
-  }, [mapOrigin]);
+  }, [mapOrigin, properties]);
 
   function locateMe() {
     locateDevice(() => {
@@ -260,6 +283,17 @@ export default function TenantExplorer({ initialQuery = "" }) {
             )}
           </div>
         </form>
+
+        {loading && (
+          <p className="mt-8 text-sm text-slate-500" role="status">
+            Loading properties…
+          </p>
+        )}
+        {loadError && (
+          <p className="mt-8 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+            {loadError} Please try refreshing the page.
+          </p>
+        )}
 
         {/* Results header */}
         <div className="mt-8 flex flex-wrap items-center gap-3">

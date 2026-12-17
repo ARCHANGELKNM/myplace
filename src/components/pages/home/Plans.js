@@ -1,10 +1,11 @@
 import { CheckIcon } from "@/components/shared/icons";
-import PlanCta from "@/components/pages/home/PlanCta";
+import PayFastButton from "@/components/shared/PayFastButton";
 
 const plans = [
   {
     name: "Starter",
     price: "$19",
+    amount: 19,
     period: "/month",
     tagline: "For new landlords",
     features: [
@@ -19,6 +20,7 @@ const plans = [
   {
     name: "Growth",
     price: "$49",
+    amount: 49,
     period: "/month",
     tagline: "Most popular",
     features: [
@@ -33,6 +35,7 @@ const plans = [
   {
     name: "Elite",
     price: "$129",
+    amount: 129,
     period: "/month",
     tagline: "For growing portfolios",
     features: [
@@ -84,7 +87,11 @@ export default function Plans() {
                   </li>
                 ))}
               </ul>
-              <PlanCta featured={p.featured} label={p.cta} />
+              <PayFastButton
+                amount={p.amount}
+                itemName={`${p.name} plan`}
+                itemDescription={p.tagline}
+              />
             </div>
           ))}
         </div>

@@ -5,7 +5,7 @@ import { distanceMiles, formatDistance } from "@/components/shared/geo";
 import { useUserLocation } from "@/components/shared/useUserLocation";
 
 export default function DistanceFromYou({ property }) {
-  const { location, status, locate, isLocating } = useUserLocation({ autoIfGranted: true });
+  const { location, status, locate, isLocating } = useUserLocation();
 
   if (status === "denied") {
     return (

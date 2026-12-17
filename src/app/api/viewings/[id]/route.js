@@ -28,7 +28,10 @@ export const PATCH = handle(async (request, { params }) => {
     .where(eq(schema.properties.id, viewing.propertyId));
 
   const isLandlord = user.role === "admin" || property?.landlordId === user.id;
-  const isTenant = viewing.tenantId === user.id;
+  // Tenant ownership: linked account, or the authenticated session email
+  // matches the contact email used when signed out (same rule as GET).
+  const isTenant =
+    viewing.tenantId === user.id || viewing.contactEmail === user.email;
 
   if (!isLandlord && !isTenant) {
     return errorResponse(403, "You can only manage your own viewings");

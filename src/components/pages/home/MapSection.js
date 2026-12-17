@@ -5,16 +5,39 @@ import { MapPinIcon, SearchIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
 import { distanceMiles, formatDistance } from "@/components/shared/geo";
 import { useUserLocation } from "@/components/shared/useUserLocation";
-import { properties } from "@/data/properties";
 
 export default function MapSection() {
-  const [query, setQuery] = useState(`${properties[0].lat},${properties[0].lng}`);
+  const [properties, setProperties] = useState([]);
+  const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState(14);
   const [input, setInput] = useState("");
-  const [activeId, setActiveId] = useState(properties[0].id);
+  const [activeId, setActiveId] = useState(null);
   const interactedRef = useRef(false);
   const { location: userLocation, status: geoStatus, locate, isLocating } =
-    useUserLocation({ autoIfGranted: true });
+    useUserLocation();
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/properties?status=vacant&limit=24");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (cancelled) return;
+        const list = data.properties ?? [];
+        setProperties(list);
+        if (list[0] && !interactedRef.current) {
+          setQuery(`${list[0].lat},${list[0].lng}`);
+          setActiveId(list[0].id);
+        }
+      } catch {
+        // Map still renders; list stays empty.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (userLocation && !interactedRef.current) {
@@ -59,8 +82,8 @@ export default function MapSection() {
           <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Find any property on Google Maps</h2>
           <p className="mt-4 text-slate-400">
             Search by city, tap “Near me” to centre the map on your current
-            location, or click a sample property — the map moves to show
-            exactly where your vacant property sits.
+            location, or click a property — the map moves to show
+            exactly where it sits.
           </p>
           <form onSubmit={search} className="mt-8 flex gap-3">
             <div className="relative flex-1">

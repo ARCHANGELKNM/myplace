@@ -66,8 +66,7 @@ export const properties = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     /**
-     * Public URL slug, e.g. "villa" — the segment used by /tenant/[slug]
-     * and the legacy ids in src/data/properties.js.
+     * Public URL slug, e.g. "villa" — the segment used by /tenant/[slug].
      */
     slug: varchar("slug", { length: 120 }).notNull(),
     name: varchar("name", { length: 200 }).notNull(),
@@ -161,8 +160,8 @@ export const propertyAmenities = pgTable(
 );
 
 /**
- * A tenant's saved homes. Backs the current localStorage shortlist
- * (src/components/shared/useShortlist.js) once migrated to the API.
+ * A user's saved homes, via /api/shortlist (anonymous visitors keep a
+ * localStorage-only list in useShortlist.js until they sign in).
  */
 export const shortlists = pgTable(
   "shortlists",

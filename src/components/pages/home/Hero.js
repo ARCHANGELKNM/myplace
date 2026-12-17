@@ -18,6 +18,10 @@ function DefaultCtas() {
         Create your free account
         <ArrowRightIcon className="h-4 w-4" />
       </RegisterLink>
+      <Link href="/tenant" className={secondaryClass}>
+        Browse properties
+        <ArrowRightIcon className="h-4 w-4" />
+      </Link>
       <a href="#map" className={secondaryClass}>
         Explore the map
       </a>

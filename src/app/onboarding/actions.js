@@ -1,39 +1,78 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { INTENDED_ROLE_COOKIE, ROLE_COOKIE, ROLE_KEYS, isSelfServeRole } from "@/lib/roles";
+import {
+  ensurePersonalOrg,
+  getPersonalOrg,
+  getStoredRoleKeys,
+  isManagementConfigured,
+  setUserRole,
+} from "@/lib/kindeAdmin";
+import { ROLE_KEYS } from "@/lib/roles";
 
-export async function chooseRole(formData) {
+function validNext(value) {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
+    ? value
+    : "/landlord/dashboard";
+}
+
+function onboardingUrl(error, next) {
+  const params = new URLSearchParams({ next });
+  if (error) params.set("error", error);
+  return `/onboarding?${params.toString()}`;
+}
+
+export async function saveRoles(formData) {
   const user = await getCurrentUser();
+  const next = validNext(formData.get("next"));
+
   if (!user) {
     const siteUrl = process.env.KINDE_SITE_URL ?? "";
     redirect(`/api/auth/login?post_login_redirect_url=${encodeURIComponent(`${siteUrl}/onboarding`)}`);
   }
 
-  const role = formData.get("role");
-  if (!isSelfServeRole(role)) {
-    redirect("/onboarding");
+  if (!isManagementConfigured()) {
+    redirect(onboardingUrl("not-configured", next));
   }
 
-  const nextParam = formData.get("next");
-  const next =
-    typeof nextParam === "string" && nextParam.startsWith("/") && !nextParam.startsWith("//")
-      ? nextParam
-      : "/landlord/dashboard";
+  const wantTenant = formData.get(ROLE_KEYS.TENANT) === "on";
+  const wantLandlord = formData.get(ROLE_KEYS.LANDLORD) === "on";
 
-  const cookieStore = await cookies();
-  cookieStore.set(ROLE_COOKIE, role, {
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-  });
-  cookieStore.delete(INTENDED_ROLE_COOKIE);
+  let org = null;
+  try {
+    org = await getPersonalOrg(user);
+    if (wantLandlord && !org) {
+      org = await ensurePersonalOrg(user);
+    }
 
-  if (role === ROLE_KEYS.LANDLORD) {
-    redirect(next);
+    if (org) {
+      const stored = await getStoredRoleKeys(user);
+      if (wantTenant !== stored.includes(ROLE_KEYS.TENANT)) {
+        await setUserRole(user, org.code, ROLE_KEYS.TENANT, wantTenant);
+      }
+      if (wantLandlord !== stored.includes(ROLE_KEYS.LANDLORD)) {
+        await setUserRole(user, org.code, ROLE_KEYS.LANDLORD, wantLandlord);
+      }
+    }
+  } catch {
+    redirect(onboardingUrl("save-failed", next));
   }
-  redirect(next.startsWith("/tenant") ? next : "/tenant");
+
+  const destination = wantLandlord
+    ? next
+    : next.startsWith("/tenant")
+      ? next
+      : "/tenant";
+
+  if (org) {
+    const siteUrl = process.env.KINDE_SITE_URL ?? "";
+    const params = new URLSearchParams({
+      org_code: org.code,
+      post_login_redirect_url: `${siteUrl}${destination}`,
+    });
+    redirect(`/api/auth/login?${params.toString()}`);
+  }
+
+  redirect(destination);
 }

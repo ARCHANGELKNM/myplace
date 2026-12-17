@@ -7,8 +7,8 @@ import { getCurrentRoleKeys, getCurrentUser } from "@/lib/auth.js";
  * stored. The DB user is matched/upserted by the email from the Kinde
  * session; the subject is discarded after this lookup.
  *
- * Role source of truth is Kinde (plus the onboarding cookie fallback in
- * getCurrentRoleKeys), mirrored into users.role on every call.
+ * Role source of truth is Kinde (getCurrentRoleKeys), mirrored into
+ * users.role on every call.
  */
 export function appRoleFromKeys(roleKeys) {
   if (roleKeys.includes("admin")) return "admin";

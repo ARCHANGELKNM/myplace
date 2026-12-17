@@ -4,14 +4,11 @@ import Link from "next/link";
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { ArrowRightIcon } from "@/components/shared/icons";
-import { LANDLORD_ROLES, ROLE_KEYS, getCookieRoleKeys, hasAnyRole, normalizeRoleKeys, setIntendedRoleCookie } from "@/lib/roles";
+import { LANDLORD_ROLES, hasAnyRole, normalizeRoleKeys } from "@/lib/roles";
 
 export default function PlanCta({ featured, label }) {
   const { isAuthenticated, isLoading, getAccessToken } = useKindeBrowserClient();
-  const canListProperties = hasAnyRole(
-    normalizeRoleKeys([...(getAccessToken()?.roles ?? []), ...getCookieRoleKeys()]),
-    LANDLORD_ROLES,
-  );
+  const canListProperties = hasAnyRole(normalizeRoleKeys(getAccessToken()?.roles), LANDLORD_ROLES);
   const className = `mt-8 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-colors ${
     featured
       ? "bg-indigo-600 text-white hover:bg-indigo-700"
@@ -39,11 +36,7 @@ export default function PlanCta({ featured, label }) {
   }
 
   return (
-    <RegisterLink
-      postLoginRedirectURL="/landlord/dashboard"
-      onClick={() => setIntendedRoleCookie(ROLE_KEYS.LANDLORD)}
-      className={className}
-    >
+    <RegisterLink postLoginRedirectURL="/landlord/dashboard" className={className}>
       {label}
       <ArrowRightIcon className="h-4 w-4" />
     </RegisterLink>

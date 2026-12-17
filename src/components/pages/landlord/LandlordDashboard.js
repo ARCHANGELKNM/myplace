@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import {
   BathIcon,
@@ -8,7 +8,6 @@ import {
   CloseIcon,
   MapPinIcon,
 } from "@/components/shared/icons";
-import { properties as initialProperties } from "@/data/properties";
 import GoogleMap, {
   googleMapsSearchUrl,
   mapsQueryForProperty,
@@ -17,14 +16,8 @@ import { useUserLocation } from "@/components/shared/useUserLocation";
 import { getDisplayName } from "@/lib/userDisplay";
 import { roleLabel } from "@/lib/roles";
 
-const STORAGE_KEY = "nestora-landlord-properties";
-
-function storageKeyFor(userId) {
-  return userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY;
-}
-const PROPERTY_TYPES = ["Villa", "Loft", "House", "Apartment"];
+const PROPERTY_TYPES = ["Villa", "Loft", "House", "Apartment", "Townhouse"];
 const MAX_IMAGES = 6;
-const MAX_FILE_SIZE_MB = 5;
 
 function toMonthlyRent(p) {
   if (typeof p.monthlyRent === "number") return p.monthlyRent;
@@ -36,32 +29,19 @@ function formatMoney(n) {
   return `$${Math.round(n).toLocaleString()}`;
 }
 
-function formatRent(n) {
-  return `${formatMoney(n)}/mo`;
-}
-
-function propertyId(name, count) {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return slug || `property-${count + 1}`;
-}
-
-function loadProperties(storageKey) {
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return initialProperties;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : initialProperties;
-  } catch {
-    return initialProperties;
+async function apiJson(url, options) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = payload.details?.[0]
+      ? `${payload.details[0].path}: ${payload.details[0].message}`
+      : payload.error;
+    throw new Error(detail || `Request failed (${res.status})`);
   }
-}
-
-function saveProperties(list, storageKey) {
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(list));
-  } catch {
-    // storage unavailable — state still works in this tab
-  }
+  return payload;
 }
 
 function ImagePreview({ src, onRemove, index }) {
@@ -129,8 +109,6 @@ function PropertyDialog({
   onClose,
   property,
   onSave,
-  addFileInputRef,
-  editFileInputRef,
 }) {
   const isEditing = !!property;
   const [name, setName] = useState(property?.name ?? "");
@@ -140,6 +118,19 @@ function PropertyDialog({
   const [rent, setRent] = useState(property?.monthlyRent ? String(property.monthlyRent) : "");
   const [beds, setBeds] = useState(property ? String(property.beds) : "");
   const [baths, setBaths] = useState(property ? String(property.baths) : "");
+  const [sqft, setSqft] = useState(property?.sqft ? String(property.sqft) : "");
+  const [deposit, setDeposit] = useState(
+    property?.depositAmount != null ? String(property.depositAmount) : "",
+  );
+  const [availableFrom, setAvailableFrom] = useState(property?.availableFrom ?? "");
+  const [status, setStatus] = useState(property?.status ?? "vacant");
+  const [pets, setPets] = useState(Boolean(property?.pets));
+  const [furnished, setFurnished] = useState(Boolean(property?.furnished));
+  const [featured, setFeatured] = useState(Boolean(property?.featured));
+  const [description, setDescription] = useState(property?.description ?? "");
+  const [amenitiesText, setAmenitiesText] = useState((property?.amenities ?? []).join(", "));
+  const [imageUrl, setImageUrl] = useState("");
+  const [saving, setSaving] = useState(false);
   const [images, setImages] = useState([...(property?.images ?? [])]);
   const [capturedLocation, setCapturedLocation] = useState(
     property ? { lat: property.lat, lng: property.lng } : null,
@@ -158,35 +149,23 @@ function PropertyDialog({
     return () => clearTimeout(timer);
   }, [address, city]);
 
-  function handleAddImage(e) {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-    const next = [...images];
-    for (const file of files) {
-      if (next.length >= MAX_IMAGES) break;
-      const sizeMB = file.size / (1024 * 1024);
-      if (sizeMB > MAX_FILE_SIZE_MB) {
-        setError(`Image "${file.name}" exceeds ${MAX_FILE_SIZE_MB}MB.`);
-        continue;
-      }
-      if (!file.type.startsWith("image/")) {
-        setError(`"${file.name}" is not a valid image.`);
-        continue;
-      }
-      next.push(URL.createObjectURL(file));
+  function handleAddImageUrl() {
+    const url = imageUrl.trim();
+    if (!url) return;
+    if (images.length >= MAX_IMAGES) {
+      setError(`Maximum ${MAX_IMAGES} photos.`);
+      return;
     }
-    setImages(next);
+    setImages((prev) => [...prev, url]);
+    setImageUrl("");
     setError("");
   }
 
   function removeImage(index) {
-    const next = [...images];
-    URL.revokeObjectURL(next[index]);
-    next.splice(index, 1);
-    setImages(next);
+    setImages((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!name.trim() || !address.trim() || !city.trim()) {
       setError("Name, address and city are required.");
@@ -202,21 +181,33 @@ function PropertyDialog({
       address: address.trim(),
       city: city.trim(),
       type,
-      rent: formatRent(monthlyRent),
       monthlyRent,
       beds: Number(beds) || 0,
       baths: Number(baths) || 0,
+      sqft: sqft.trim() ? Number(sqft) : null,
+      depositAmount: deposit.trim() ? Number(deposit) : null,
+      availableFrom: availableFrom || null,
+      status,
+      pets,
+      furnished,
+      featured,
+      description: description.trim() || null,
+      amenities: amenitiesText.split(",").map((a) => a.trim()).filter(Boolean),
       images: [...images],
-      ...(capturedLocation
-        ? { lat: capturedLocation.lat, lng: capturedLocation.lng }
-        : {}),
+      lat: capturedLocation?.lat ?? property?.lat ?? 0,
+      lng: capturedLocation?.lng ?? property?.lng ?? 0,
     };
-    if (isEditing) {
-      onSave({ ...property, ...payload });
-    } else {
-      onSave(payload);
+    setSaving(true);
+    try {
+      const saved = isEditing
+        ? await onSave({ ...property, ...payload })
+        : await onSave(payload);
+      if (saved) onClose();
+    } catch (err) {
+      setError(err.message || "Could not save this property.");
+    } finally {
+      setSaving(false);
     }
-    onClose();
   }
 
   return (
@@ -315,6 +306,83 @@ function PropertyDialog({
                 placeholder="2"
               />
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <InputField
+                label="Living area (ft²)"
+                id="dialog-property-sqft"
+                type="number"
+                value={sqft}
+                onChange={(e) => setSqft(e.target.value)}
+                placeholder="1200"
+              />
+              <InputField
+                label="Deposit (USD)"
+                id="dialog-property-deposit"
+                type="number"
+                value={deposit}
+                onChange={(e) => setDeposit(e.target.value)}
+                placeholder="Defaults to one month"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <InputField
+                label="Available from"
+                id="dialog-property-available"
+                type="date"
+                value={availableFrom}
+                onChange={(e) => setAvailableFrom(e.target.value)}
+              />
+              <SelectField
+                label="Status"
+                id="dialog-property-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                options={["vacant", "occupied"]}
+              />
+            </div>
+            <div>
+              <label htmlFor="dialog-property-amenities" className="block text-xs font-medium text-slate-600 mb-1">
+                Amenities (comma-separated)
+              </label>
+              <input
+                id="dialog-property-amenities"
+                type="text"
+                value={amenitiesText}
+                onChange={(e) => setAmenitiesText(e.target.value)}
+                placeholder="Garden, Garage, Central air"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="dialog-property-description" className="block text-xs font-medium text-slate-600 mb-1">
+                Description
+              </label>
+              <textarea
+                id="dialog-property-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                placeholder="What makes this home special?"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+            <div className="flex flex-wrap gap-5">
+              {[
+                { label: "Pets welcome", value: pets, set: setPets },
+                { label: "Furnished", value: furnished, set: setFurnished },
+                { label: "Featured", value: featured, set: setFeatured },
+              ].map(({ label, value, set }) => (
+                <label key={label} className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={value}
+                    onChange={(e) => set(e.target.checked)}
+                    className="h-4 w-4 rounded accent-indigo-600"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">
                 Photos
@@ -323,31 +391,35 @@ function PropertyDialog({
                 {images.map((src, i) => (
                   <ImagePreview key={i} src={src} onRemove={() => removeImage(i)} index={i} />
                 ))}
-                {images.length < MAX_IMAGES && (
-                  <label className="relative group cursor-pointer">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      ref={isEditing ? editFileInputRef : addFileInputRef}
-                      className="hidden"
-                      onChange={handleAddImage}
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        (isEditing ? editFileInputRef : addFileInputRef).current?.click()
-                      }
-                      className="h-8 w-8 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-slate-500 hover:border-indigo-400 hover:text-indigo-600 transition-colors"
-                    >
-                      +
-                    </button>
-                  </label>
-                )}
               </div>
+              {images.length < MAX_IMAGES && (
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="url"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddImageUrl();
+                      }
+                    }}
+                    placeholder="https://… photo URL"
+                    aria-label="Photo URL"
+                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddImageUrl}
+                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
+                  >
+                    Add photo
+                  </button>
+                </div>
+              )}
               {images.length > 0 && (
                 <p className="mt-1.5 text-[10px] text-slate-500">
-                  {images.length} photo{images.length !== 1 ? "s" : ""}
+                  {images.length} photo{images.length !== 1 ? "s" : ""} — first photo is the cover.
                 </p>
               )}
             </div>
@@ -401,9 +473,10 @@ function PropertyDialog({
               </button>
               <button
                 type="submit"
-                className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                disabled={saving}
+                className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isEditing ? "Save changes" : "Add property"}
+                {saving ? "Saving…" : isEditing ? "Save changes" : "Add property"}
               </button>
             </div>
           </form>
@@ -414,38 +487,82 @@ function PropertyDialog({
 }
 
 export default function LandlordDashboard({ user, roleKeys = [] }) {
-  const storageKey = storageKeyFor(user?.id);
-  const [list, setList] = useState(() => loadProperties(storageKey));
+  const [list, setList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [viewings, setViewings] = useState([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogProperty, setDialogProperty] = useState(null);
-  const addFileInputRef = useRef(null);
-  const editFileInputRef = useRef(null);
 
   useEffect(() => {
-    saveProperties(list, storageKey);
-  }, [list, storageKey]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await apiJson("/api/properties?mine=1&limit=200");
+        if (!cancelled) setList(data.properties ?? []);
+      } catch (err) {
+        if (!cancelled) setLoadError(err.message || "Could not load your properties.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+      try {
+        const data = await apiJson("/api/viewings?scope=received");
+        if (!cancelled) setViewings(data.viewings ?? []);
+      } catch {
+        // Viewing queue is secondary; property errors surface above.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const totalMonthlyRent = list.reduce((sum, p) => sum + toMonthlyRent(p), 0);
   const averageMonthlyRent = list.length ? totalMonthlyRent / list.length : 0;
   const vacantCount = list.filter((p) => p.status === "vacant").length;
 
-  function handleSave(property) {
+  async function handleSave(property) {
     if (property.id) {
-      setList((prev) =>
-        prev.map((p) => (p.id === property.id ? property : p)),
-      );
-    } else {
-      const newProperty = {
-        ...property,
-        id: propertyId(property.name, list.length),
-        status: "vacant",
-      };
-      setList((prev) => [...prev, newProperty]);
+      const data = await apiJson(`/api/properties/${property.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(property),
+      });
+      const saved = data.property;
+      setList((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
+      return saved;
+    }
+    const data = await apiJson("/api/properties", {
+      method: "POST",
+      body: JSON.stringify(property),
+    });
+    const saved = data.property;
+    setList((prev) => [...prev, saved]);
+    return saved;
+  }
+
+  async function removeProperty(id) {
+    const prev = list;
+    setList((cur) => cur.filter((p) => p.id !== id));
+    try {
+      await apiJson(`/api/properties/${id}`, { method: "DELETE" });
+    } catch (err) {
+      setList(prev);
+      setLoadError(err.message || "Could not remove this property.");
     }
   }
 
-  function removeProperty(id) {
-    setList((prev) => prev.filter((p) => p.id !== id));
+  async function respondToViewing(id, status) {
+    try {
+      await apiJson(`/api/viewings/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setViewings((prev) =>
+        prev.map((v) => (v.id === id ? { ...v, status } : v)),
+      );
+    } catch (err) {
+      setLoadError(err.message || "Could not update that viewing request.");
+    }
   }
 
   return (
@@ -505,6 +622,82 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
             <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Vacant listings</p>
             <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{vacantCount}</p>
           </div>
+        </div>
+
+        {loading && (
+          <p className="mt-6 text-sm text-slate-500" role="status">
+            Loading your properties…
+          </p>
+        )}
+        {loadError && (
+          <p className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+            {loadError}
+          </p>
+        )}
+
+        <div className="mt-14">
+          <h2 className="text-lg font-semibold text-slate-900">Viewing requests</h2>
+          {viewings.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500">
+              No viewing requests yet. When a tenant books a viewing, it will appear here to confirm or cancel.
+            </p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {viewings.map((v) => (
+                <li
+                  key={v.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {v.propertyName ?? "Property"}{" "}
+                      <span
+                        className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          v.status === "confirmed"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : v.status === "cancelled"
+                              ? "bg-slate-100 text-slate-600"
+                              : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {v.status}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {v.contactName} · {v.contactEmail}
+                      {v.contactPhone ? ` · ${v.contactPhone}` : ""} ·{" "}
+                      {new Date(`${v.requestedDate}T12:00:00`).toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                      })}{" "}
+                      at {v.requestedTime}
+                    </p>
+                    {v.message && <p className="mt-1 text-xs text-slate-600">“{v.message}”</p>}
+                    <p className="mt-1 text-[11px] text-slate-400">Ref {v.reference}</p>
+                  </div>
+                  {v.status === "pending" && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => respondToViewing(v.id, "confirmed")}
+                        className="rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => respondToViewing(v.id, "cancelled")}
+                        className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="mt-14">
@@ -633,8 +826,6 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
           onClose={() => setDialogOpen(false)}
           property={dialogProperty}
           onSave={handleSave}
-          addFileInputRef={addFileInputRef}
-          editFileInputRef={editFileInputRef}
         />
       </div>
     </section>
