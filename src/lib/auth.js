@@ -1,7 +1,6 @@
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
-import { redirect } from "next/navigation";
-import { hasAnyRole, normalizeRoleKeys } from "@/lib/roles";
-import { getPersonalOrg, getStoredRoleKeys, isManagementConfigured } from "@/lib/kindeAdmin";
+import { cookies } from "next/headers";
+import { LANDLORD_ROLES, ROLE_COOKIE, hasAnyRole, normalizeRoleKeys, parseRoleCookie } from "@/lib/roles";
 
 export async function getCurrentUser() {
   const { getUser } = getKindeServerSession();
@@ -13,8 +12,26 @@ export async function getCurrentRoles() {
   return getRoles();
 }
 
+/**
+ * Every user has both capabilities by default. The cookie can only narrow them, so any
+ * signed-in user can browse, book, list, and open the landlord dashboard.
+ */
+export async function getCurrentCapabilities() {
+  const saved = parseRoleCookie((await cookies()).get(ROLE_COOKIE)?.value);
+  const tokenKeys = normalizeRoleKeys(await getCurrentRoles());
+
+  return {
+    tenant: saved.tenant || tokenKeys.includes("tenant"),
+    landlord: saved.landlord || tokenKeys.includes("landlord"),
+    keys: [
+      ...(saved.tenant || tokenKeys.includes("tenant") ? ["tenant"] : []),
+      ...(saved.landlord || tokenKeys.includes("landlord") ? ["landlord"] : []),
+    ],
+  };
+}
+
 export async function getCurrentRoleKeys() {
-  return normalizeRoleKeys(await getCurrentRoles());
+  return (await getCurrentCapabilities()).keys;
 }
 
 export async function requireUser(postLoginRedirectURL) {
@@ -36,29 +53,11 @@ export async function requireRole(allowedRoles, nextPath) {
     redirect(`/api/auth/login${query}`);
   }
 
-  const roleKeys = await getCurrentRoleKeys();
-  if (!hasAnyRole(roleKeys, allowedRoles)) {
-    if (isManagementConfigured()) {
-      try {
-        const org = await getPersonalOrg(user);
-        if (org) {
-          const storedRoleKeys = await getStoredRoleKeys(user);
-          if (hasAnyRole(storedRoleKeys, allowedRoles)) {
-            const params = new URLSearchParams({
-              org_code: org.code,
-              post_login_redirect_url: absoluteNext || nextPath || "",
-            });
-            redirect(`/api/auth/login?${params.toString()}`);
-          }
-        }
-      } catch {
-        // fall through to onboarding below
-      }
-    }
-
+  const capabilities = await getCurrentCapabilities();
+  if (!hasAnyRole(capabilities.keys, allowedRoles)) {
     const query = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
     redirect(`/onboarding${query}`);
   }
 
-  return { user, roleKeys };
+  return { user, ...capabilities };
 }

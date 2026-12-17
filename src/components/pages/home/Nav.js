@@ -6,9 +6,9 @@ import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { LoginLink, LogoutLink, PortalLink, RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { HomeIcon } from "@/components/shared/icons";
 import { getDisplayName, getInitials } from "@/lib/userDisplay";
-import { LANDLORD_ROLES, ROLE_KEYS, hasAnyRole, normalizeRoleKeys, roleLabel } from "@/lib/roles";
+import { ROLE_KEYS, roleLabel } from "@/lib/roles";
+import { useCapabilities } from "@/components/shared/useCapabilities";
 
-const ONBOARDING_FOR_LANDLORD = "/onboarding?next=%2Flandlord%2Fdashboard";
 
 const sections = [
   { label: "Features", href: "/#features" },
@@ -47,10 +47,9 @@ export default function Nav() {
   const [authOpen, setAuthOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const authMenuRef = useRef(null);
-  const { user, isAuthenticated, isLoading, getAccessToken } = useKindeBrowserClient();
-  const roleKeys = normalizeRoleKeys(getAccessToken()?.roles);
-  const displayRoleKeys = roleKeys.length > 0 ? roleKeys : isAuthenticated ? [ROLE_KEYS.TENANT] : [];
-  const canListProperties = hasAnyRole(roleKeys, LANDLORD_ROLES);
+  const { user, isAuthenticated, isLoading } = useKindeBrowserClient();
+  const capabilities = useCapabilities();
+  const displayRoleKeys = isAuthenticated ? [ROLE_KEYS.TENANT, ROLE_KEYS.LANDLORD] : [];
   const portalReturnUrl =
     typeof window !== "undefined" ? `${window.location.origin}/landlord/dashboard` : "/landlord/dashboard";
 
@@ -167,25 +166,14 @@ export default function Nav() {
                         )}
                       </div>
                     </div>
-                    {canListProperties ? (
-                      <Link
-                        href="/landlord/dashboard"
-                        onClick={() => setAuthOpen(false)}
-                        className="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                        role="menuitem"
-                      >
-                        Landlord dashboard
-                      </Link>
-                    ) : (
-                      <Link
-                        href={ONBOARDING_FOR_LANDLORD}
-                        onClick={() => setAuthOpen(false)}
-                        className="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                        role="menuitem"
-                      >
-                        Set up landlord access
-                      </Link>
-                    )}
+                    <Link
+                      href="/landlord/dashboard"
+                      onClick={() => setAuthOpen(false)}
+                      className="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      role="menuitem"
+                    >
+                      Landlord dashboard
+                    </Link>
                     <Link
                       href="/tenant"
                       onClick={() => setAuthOpen(false)}
@@ -240,7 +228,7 @@ export default function Nav() {
             {isLoading ? (
               <span aria-hidden="true" className="hidden h-9 w-36 animate-pulse rounded-full bg-slate-200 sm:block" />
             ) : isAuthenticated ? (
-              <Link href={canListProperties ? "/landlord/dashboard" : ONBOARDING_FOR_LANDLORD} className={ctaClass}>
+              <Link href="/landlord/dashboard" className={ctaClass}>
                 List your property
               </Link>
             ) : (
@@ -360,7 +348,7 @@ export default function Nav() {
               )}
               {isAuthenticated && (
                 <Link
-                  href={canListProperties ? "/landlord/dashboard" : ONBOARDING_FOR_LANDLORD}
+                  href="/landlord/dashboard"
                   onClick={() => setMobileOpen(false)}
                   className="mt-4 rounded bg-indigo-600 px-3 py-2 text-center font-semibold text-white hover:bg-indigo-500"
                 >

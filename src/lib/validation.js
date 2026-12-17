@@ -4,7 +4,9 @@ import { TIME_SLOTS } from "./timeSlots.js";
 export { TIME_SLOTS };
 
 const optionalDate = z
-  .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD"), z.null(), z.undefined()])
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")
+  .nullish()
   .transform((v) => v ?? null);
 
 export const propertySchema = z.object({
@@ -25,7 +27,9 @@ export const propertySchema = z.object({
   featured: z.boolean().default(false),
   status: z.enum(["vacant", "occupied"]).default("vacant"),
   description: z.string().max(10000).nullish().transform((v) => v ?? null),
-  images: z.array(z.string().trim().min(1).max(4000)).max(12).default([]),
+  // Images must be http(s) URLs — blocks javascript:/data:/file: schemes.
+  // (New uploads come from /api/upload as public Vercel Blob URLs.)
+  images: z.array(z.string().trim().min(1).max(4000).regex(/^https?:\/\//i, "Image must be an http(s) URL")).max(12).default([]),
   amenities: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
 });
 

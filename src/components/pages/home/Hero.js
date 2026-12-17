@@ -3,8 +3,7 @@ import Link from "next/link";
 import { RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { ArrowRightIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
-import { getCurrentRoleKeys, getCurrentUser } from "@/lib/auth";
-import { LANDLORD_ROLES, hasAnyRole } from "@/lib/roles";
+import { getCurrentUser } from "@/lib/auth";
 
 const primaryClass =
   "inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200";
@@ -33,25 +32,10 @@ async function HeroCtas() {
   const user = await getCurrentUser();
 
   if (user) {
-    const roleKeys = await getCurrentRoleKeys();
-    if (hasAnyRole(roleKeys, LANDLORD_ROLES)) {
-      return (
-        <>
-          <Link href="/landlord/dashboard" className={primaryClass}>
-            Go to your dashboard
-            <ArrowRightIcon className="h-4 w-4" />
-          </Link>
-          <Link href="/tenant" className={secondaryClass}>
-            Browse properties
-          </Link>
-        </>
-      );
-    }
-
     return (
       <>
-        <Link href="/onboarding?next=%2Flandlord%2Fdashboard" className={primaryClass}>
-          Finish account setup
+        <Link href="/landlord/dashboard" className={primaryClass}>
+          Go to your dashboard
           <ArrowRightIcon className="h-4 w-4" />
         </Link>
         <Link href="/tenant" className={secondaryClass}>

@@ -141,7 +141,7 @@ export default function ViewingForm({ property }) {
             </LoginLink>{" "}
             to pre-fill your details, or{" "}
             <RegisterLink
-              postLoginRedirectURL={`/onboarding?next=${encodeURIComponent(`/tenant/${property.id}`)}`}
+              postLoginRedirectURL={`/tenant/${property.id}`}
               className="font-medium text-indigo-600 underline-offset-2 hover:underline"
             >
               create an account

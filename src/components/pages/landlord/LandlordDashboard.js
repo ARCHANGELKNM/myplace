@@ -129,7 +129,7 @@ function PropertyDialog({
   const [featured, setFeatured] = useState(Boolean(property?.featured));
   const [description, setDescription] = useState(property?.description ?? "");
   const [amenitiesText, setAmenitiesText] = useState((property?.amenities ?? []).join(", "));
-  const [imageUrl, setImageUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [images, setImages] = useState([...(property?.images ?? [])]);
   const [capturedLocation, setCapturedLocation] = useState(
@@ -149,16 +149,25 @@ function PropertyDialog({
     return () => clearTimeout(timer);
   }, [address, city]);
 
-  function handleAddImageUrl() {
-    const url = imageUrl.trim();
-    if (!url) return;
+  async function handleUploadFile(file) {
     if (images.length >= MAX_IMAGES) {
       setError(`Maximum ${MAX_IMAGES} photos.`);
       return;
     }
-    setImages((prev) => [...prev, url]);
-    setImageUrl("");
+    setUploading(true);
     setError("");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || `Upload failed (${res.status})`);
+      setImages((prev) => [...prev, payload.url]);
+    } catch (err) {
+      setError(err.message || "Could not upload that image.");
+    } finally {
+      setUploading(false);
+    }
   }
 
   function removeImage(index) {
@@ -394,28 +403,30 @@ function PropertyDialog({
               </div>
               {images.length < MAX_IMAGES && (
                 <div className="mt-2 flex gap-2">
-                  <input
-                    type="url"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddImageUrl();
-                      }
-                    }}
-                    placeholder="https://… photo URL"
-                    aria-label="Photo URL"
-                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddImageUrl}
-                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
+                  <label
+                    className={`flex-1 cursor-pointer rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-center text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 ${
+                      uploading ? "cursor-not-allowed opacity-60" : ""
+                    }`}
                   >
-                    Add photo
-                  </button>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      disabled={uploading}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUploadFile(file);
+                        e.target.value = "";
+                      }}
+                      className="sr-only"
+                    />
+                    {uploading ? "Uploading…" : "Choose photo"}
+                  </label>
                 </div>
+              )}
+              {images.length > 0 && (
+                <p className="mt-1.5 text-[10px] text-slate-500">
+                  {images.length} photo{images.length !== 1 ? "s" : ""} — first photo is the cover. Photos are uploaded to Vercel Blob and are publicly viewable.
+                </p>
               )}
               {images.length > 0 && (
                 <p className="mt-1.5 text-[10px] text-slate-500">

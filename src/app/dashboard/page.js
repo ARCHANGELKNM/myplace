@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import Nav from "@/components/pages/home/Nav";
 import Footer from "@/components/pages/home/Footer";
 import LandlordDashboard from "@/components/pages/landlord/LandlordDashboard";
-import { requireRole } from "@/lib/auth";
-import { LANDLORD_ROLES } from "@/lib/roles";
+import { requireUser } from "@/lib/auth";
+import { ROLE_KEYS } from "@/lib/roles";
 
 export const metadata = {
   title: "Landlord dashboard — Nestora",
@@ -12,8 +12,8 @@ export const metadata = {
 };
 
 async function DashboardSection() {
-  const { user, roleKeys } = await requireRole(LANDLORD_ROLES, "/landlord/dashboard");
-  return <LandlordDashboard user={user} roleKeys={roleKeys} />;
+  const user = await requireUser("/landlord/dashboard");
+  return <LandlordDashboard user={user} roleKeys={[ROLE_KEYS.TENANT, ROLE_KEYS.LANDLORD]} />;
 }
 
 export default function DashboardPage() {
