@@ -3,6 +3,7 @@ import { getDb, schema } from "@/db/index.js";
 import { getDbUser } from "@/lib/dbUser.js";
 import { errorResponse, handle, json, parseBody, validate } from "@/lib/http.js";
 import {
+  deletePropertyMedia,
   getPropertyBySlug,
   getPropertyRowBySlug,
   replacePropertyMedia,
@@ -48,10 +49,7 @@ async function update(request, { params }) {
       .where(eq(schema.properties.id, row.id));
   }
   if (images !== undefined || amenities !== undefined) {
-    await replacePropertyMedia(db, row.id, {
-      images: images ?? [],
-      amenities: amenities ?? [],
-    });
+    await replacePropertyMedia(db, row.id, { images, amenities });
   }
 
   return json({ property: await getPropertyBySlug(row.slug) });
@@ -66,6 +64,7 @@ export const DELETE = handle(async (_request, { params }) => {
   if (response) return response;
 
   const db = getDb();
+  await deletePropertyMedia(db, row.id);
   await db.delete(schema.properties).where(eq(schema.properties.id, row.id));
   return json({ ok: true });
 });

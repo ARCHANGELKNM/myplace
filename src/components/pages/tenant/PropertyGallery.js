@@ -2,16 +2,27 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { normalizeImageUrls } from "@/lib/imageUrl.js";
 
 export default function PropertyGallery({ property }) {
-  const images = property.images?.length ? property.images : [property.image];
   const [active, setActive] = useState(0);
+  const images = normalizeImageUrls(property.images?.length ? property.images : [property.image]);
+
+  if (images.length === 0) {
+    return (
+      <div className="flex aspect-[16/10] items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-sm text-slate-400">
+        No photos yet
+      </div>
+    );
+  }
+
+  const activeImage = images[Math.min(active, images.length - 1)];
 
   return (
     <div>
       <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
         <Image
-          src={images[active]}
+          src={activeImage}
           alt={`${property.name} — photo ${active + 1}`}
           width={1400}
           height={900}

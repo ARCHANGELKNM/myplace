@@ -31,9 +31,10 @@ function detectImageType(bytes) {
 
 /**
  * POST /api/upload — multipart form with a `file` field.
- * Authenticated landlords/admins only. Stores a PRIVATE blob and returns
- * an app-proxy URL (/api/images/...) so the raw storage URL is never
- * exposed — all image bytes are served through the app.
+ * Authenticated landlords/admins only. Stores a private object (Vercel Blob
+ * or the local ./uploads fallback) and returns a relative app-proxy URL
+ * (/api/images/...) so the raw storage URL is never exposed and new uploads
+ * are not tied to one hostname. All image bytes are served through the app.
  */
 export const POST = handle(async (request) => {
   const user = await getDbUser();
@@ -64,7 +65,8 @@ export const POST = handle(async (request) => {
   const { pathname: savedPathname } = await putImage(pathname, file, type.mime);
 
   // Return an app-proxy URL, NOT the private blob URL. Images are served
-  // through /api/images/[...path], which streams from private storage.
-  const origin = new URL(request.url).origin;
-  return json({ pathname: savedPathname, url: `${origin}/api/images/${savedPathname}` }, 201);
+  // through /api/images/[...path], which streams from private storage. Use a
+  // relative URL so new uploads are not tied to one hostname.
+  const url = `/api/images/${savedPathname}`;
+  return json({ pathname: savedPathname, url }, 201);
 });

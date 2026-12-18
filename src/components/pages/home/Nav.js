@@ -252,7 +252,7 @@ export default function Nav() {
           </div>
         </nav>
       </header>
-<div className={`fixed inset-0 z-[100] sm:hidden transition-opacity duration-300 ${mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+<div className={`fixed inset-0 z-100 sm:hidden transition-opacity duration-300 ${mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}>
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
           <aside className={`absolute left-0 top-0 h-full w-72 bg-slate-900 p-4 text-slate-100 shadow-2xl transition-transform duration-300 ease-out ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
             <div className="mb-4 flex items-center justify-between">

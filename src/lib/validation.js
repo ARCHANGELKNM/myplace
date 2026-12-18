@@ -9,6 +9,15 @@ const optionalDate = z
   .nullish()
   .transform((v) => v ?? null);
 
+const imageUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4000)
+  .refine((v) => /^https?:\/\//i.test(v) || v.startsWith("/api/images/"), {
+    message: "Image must be an http(s) URL or /api/images/ URL",
+  });
+
 export const propertySchema = z.object({
   name: z.string().trim().min(1).max(200),
   address: z.string().trim().min(1).max(255),
@@ -27,9 +36,7 @@ export const propertySchema = z.object({
   featured: z.boolean().default(false),
   status: z.enum(["vacant", "occupied"]).default("vacant"),
   description: z.string().max(10000).nullish().transform((v) => v ?? null),
-  // Images must be http(s) URLs — blocks javascript:/data:/file: schemes.
-  // (New uploads come from /api/upload as public Vercel Blob URLs.)
-  images: z.array(z.string().trim().min(1).max(4000).regex(/^https?:\/\//i, "Image must be an http(s) URL")).max(12).default([]),
+  images: z.array(imageUrl).max(12).default([]),
   amenities: z.array(z.string().trim().min(1).max(120)).max(30).default([]),
 });
 

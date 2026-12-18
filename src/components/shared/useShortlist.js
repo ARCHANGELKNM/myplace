@@ -11,6 +11,7 @@ const store = {
   ids: [],
   listeners: new Set(),
   set(next) {
+    if (next === this.ids) return;
     this.ids = next;
     for (const listener of this.listeners) listener();
   },
@@ -52,16 +53,11 @@ export function useShortlist() {
   const loadedForRef = useRef(null);
 
   useEffect(() => {
-    const subscribe = () => store.set(store.ids);
-    store.listeners.add(subscribe);
     const onStorage = (e) => {
       if (e.key === ANON_KEY && !userEmail) store.set(readAnonIds());
     };
     window.addEventListener("storage", onStorage);
-    return () => {
-      store.listeners.delete(subscribe);
-      window.removeEventListener("storage", onStorage);
-    };
+    return () => window.removeEventListener("storage", onStorage);
   }, [userEmail]);
 
   useEffect(() => {

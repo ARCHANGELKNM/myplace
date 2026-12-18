@@ -15,6 +15,7 @@ import GoogleMap, {
 import { useUserLocation } from "@/components/shared/useUserLocation";
 import { getDisplayName } from "@/lib/userDisplay";
 import { roleLabel } from "@/lib/roles";
+import { useToast } from "@/components/shared/ToastContext";
 
 const PROPERTY_TYPES = ["Villa", "Loft", "House", "Apartment", "Townhouse"];
 const MAX_IMAGES = 6;
@@ -136,8 +137,8 @@ function PropertyDialog({
     property ? { lat: property.lat, lng: property.lng } : null,
   );
   const [addressPreviewQuery, setAddressPreviewQuery] = useState("");
-  const [error, setError] = useState("");
   const { status: geoStatus, locate: locateDevice, isLocating } = useUserLocation();
+  const { showError, showSuccess } = useToast();
 
   const previewQuery = capturedLocation
     ? `${capturedLocation.lat},${capturedLocation.lng}`
@@ -151,11 +152,10 @@ function PropertyDialog({
 
   async function handleUploadFile(file) {
     if (images.length >= MAX_IMAGES) {
-      setError(`Maximum ${MAX_IMAGES} photos.`);
+      showError(`Maximum ${MAX_IMAGES} photos.`);
       return;
     }
     setUploading(true);
-    setError("");
     try {
       const body = new FormData();
       body.append("file", file);
@@ -163,8 +163,9 @@ function PropertyDialog({
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload.error || `Upload failed (${res.status})`);
       setImages((prev) => [...prev, payload.url]);
+      showSuccess("Photo uploaded successfully.");
     } catch (err) {
-      setError(err.message || "Could not upload that image.");
+      showError(err.message || "Could not upload that image.");
     } finally {
       setUploading(false);
     }
@@ -177,12 +178,12 @@ function PropertyDialog({
   async function handleSubmit(e) {
     e.preventDefault();
     if (!name.trim() || !address.trim() || !city.trim()) {
-      setError("Name, address and city are required.");
+      showError("Name, address and city are required.");
       return;
     }
     const monthlyRent = Number(rent);
     if (!rent.trim() || Number.isNaN(monthlyRent) || monthlyRent <= 0) {
-      setError("Enter a monthly rent greater than $0.");
+      showError("Enter a monthly rent greater than $0.");
       return;
     }
     const payload = {
@@ -211,9 +212,12 @@ function PropertyDialog({
       const saved = isEditing
         ? await onSave({ ...property, ...payload })
         : await onSave(payload);
-      if (saved) onClose();
+      if (saved) {
+        showSuccess(isEditing ? "Property updated successfully." : "Property added successfully.");
+        onClose();
+      }
     } catch (err) {
-      setError(err.message || "Could not save this property.");
+      showError(err.message || "Could not save this property.");
     } finally {
       setSaving(false);
     }
@@ -469,11 +473,6 @@ function PropertyDialog({
                 showOpenLink
               />
             )}
-            {error && (
-              <p className="rounded-lg bg-red-50 px-3 py-2 text-[12px] text-red-600">
-                {error}
-              </p>
-            )}
             <div className="mt-2 flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -500,10 +499,10 @@ function PropertyDialog({
 export default function LandlordDashboard({ user, roleKeys = [] }) {
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
   const [viewings, setViewings] = useState([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogProperty, setDialogProperty] = useState(null);
+  const { showError, showSuccess } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -512,7 +511,7 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
         const data = await apiJson("/api/properties?mine=1&limit=200");
         if (!cancelled) setList(data.properties ?? []);
       } catch (err) {
-        if (!cancelled) setLoadError(err.message || "Could not load your properties.");
+        if (!cancelled) showError(err.message || "Could not load your properties.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -526,7 +525,7 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showError]);
 
   const totalMonthlyRent = list.reduce((sum, p) => sum + toMonthlyRent(p), 0);
   const averageMonthlyRent = list.length ? totalMonthlyRent / list.length : 0;
@@ -556,9 +555,10 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
     setList((cur) => cur.filter((p) => p.id !== id));
     try {
       await apiJson(`/api/properties/${id}`, { method: "DELETE" });
+      showSuccess("Property removed successfully.");
     } catch (err) {
       setList(prev);
-      setLoadError(err.message || "Could not remove this property.");
+      showError(err.message || "Could not remove this property.");
     }
   }
 
@@ -571,8 +571,9 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
       setViewings((prev) =>
         prev.map((v) => (v.id === id ? { ...v, status } : v)),
       );
+      showSuccess(`Viewing ${status} successfully.`);
     } catch (err) {
-      setLoadError(err.message || "Could not update that viewing request.");
+      showError(err.message || "Could not update that viewing request.");
     }
   }
 
@@ -638,11 +639,6 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
         {loading && (
           <p className="mt-6 text-sm text-slate-500" role="status">
             Loading your properties…
-          </p>
-        )}
-        {loadError && (
-          <p className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            {loadError}
           </p>
         )}
 

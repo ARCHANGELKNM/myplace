@@ -7,6 +7,8 @@ const BLOB_TOKEN = process.env.BLOB_READ_WRITE_TOKEN;
 const LOCAL_DIR = resolve(process.cwd(), "uploads");
 const isProd = process.env.NODE_ENV === "production";
 
+const IMAGE_FOLDER = "property-images";
+
 /**
  * Storage backend:
  * - BLOB_READ_WRITE_TOKEN set  -> Vercel Blob (PRIVATE), used in prod and locally if configured.
@@ -83,6 +85,11 @@ export async function getImageStream(pathname) {
  */
 export function imagePathFromRef(ref) {
   if (typeof ref !== "string" || !ref) return null;
+  const relativePrefix = "/api/images/";
+  if (ref.startsWith(relativePrefix)) {
+    const rest = ref.slice(relativePrefix.length);
+    return rest.startsWith(`${IMAGE_FOLDER}/`) ? rest : null;
+  }
   let pathname;
   try {
     pathname = new URL(ref).pathname;

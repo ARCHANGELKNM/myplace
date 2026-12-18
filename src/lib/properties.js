@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or } from "drizzle-orm";
 import { getDb, schema } from "../db/index.js";
+import { deleteImage } from "@/lib/storage.js";
+import { normalizeImageUrls } from "./imageUrl.js";
 
 export function formatMoney(n) {
   return `$${Math.round(Number(n ?? 0)).toLocaleString("en-US")}`;
@@ -23,6 +25,7 @@ export function formatAvailable(availableFrom) {
  */
 export function serializeProperty(row, images = [], amenityNames = []) {
   const sorted = [...images].sort((a, b) => a.position - b.position);
+  const imageUrls = normalizeImageUrls(sorted.map((i) => i.url));
   const monthlyRent = row.monthlyRent;
   return {
     id: row.slug,
@@ -46,8 +49,8 @@ export function serializeProperty(row, images = [], amenityNames = []) {
     furnished: row.furnished,
     featured: row.featured,
     status: row.status,
-    image: sorted[0]?.url ?? "",
-    images: sorted.map((i) => i.url),
+    image: imageUrls[0] ?? "",
+    images: imageUrls,
     amenities: amenityNames,
     description: row.description ?? "",
   };
@@ -171,27 +174,58 @@ export async function getPropertyRowBySlug(slug) {
 }
 
 /** Replace a property's images and amenities (sequential writes; neon-http has no transactions). */
-export async function replacePropertyMedia(db, propertyId, { images = [], amenities = [] }) {
-  await db.delete(schema.propertyImages).where(eq(schema.propertyImages.propertyId, propertyId));
-  await db
-    .delete(schema.propertyAmenities)
-    .where(eq(schema.propertyAmenities.propertyId, propertyId));
+async function deleteStoredImages(urls) {
+  for (const url of urls) {
+    try {
+      await deleteImage(url);
+    } catch (err) {
+      // Never fail the update because a storage object could not be removed;
+      // it will leak until cleaned up manually.
+      console.warn("Could not delete orphaned image", url, err);
+    }
+  }
+}
 
-  if (images.length) {
-    await db.insert(schema.propertyImages).values(
-      images.map((url, position) => ({ propertyId, url, position })),
-    );
+export async function replacePropertyMedia(db, propertyId, { images, amenities }) {
+  if (images !== undefined) {
+    const existing = await db
+      .select({ url: schema.propertyImages.url })
+      .from(schema.propertyImages)
+      .where(eq(schema.propertyImages.propertyId, propertyId));
+    const keep = new Set(images);
+    await db.delete(schema.propertyImages).where(eq(schema.propertyImages.propertyId, propertyId));
+    if (images.length) {
+      await db.insert(schema.propertyImages).values(
+        images.map((url, position) => ({ propertyId, url, position })),
+      );
+    }
+    // Drop storage objects for images removed from the property (best-effort).
+    await deleteStoredImages(existing.filter(({ url }) => !keep.has(url)).map(({ url }) => url));
   }
-  for (const name of amenities) {
-    const slug = slugify(name);
-    const [amenity] = await db
-      .insert(schema.amenities)
-      .values({ name, slug })
-      .onConflictDoUpdate({ target: schema.amenities.slug, set: { name } })
-      .returning();
+  if (amenities !== undefined) {
     await db
-      .insert(schema.propertyAmenities)
-      .values({ propertyId, amenityId: amenity.id })
-      .onConflictDoNothing();
+      .delete(schema.propertyAmenities)
+      .where(eq(schema.propertyAmenities.propertyId, propertyId));
+    for (const name of amenities) {
+      const slug = slugify(name);
+      const [amenity] = await db
+        .insert(schema.amenities)
+        .values({ name, slug })
+        .onConflictDoUpdate({ target: schema.amenities.slug, set: { name } })
+        .returning();
+      await db
+        .insert(schema.propertyAmenities)
+        .values({ propertyId, amenityId: amenity.id })
+        .onConflictDoNothing();
+    }
   }
+}
+
+/** Remove stored image objects for a property (DB rows cascade on delete). */
+export async function deletePropertyMedia(db, propertyId) {
+  const rows = await db
+    .select({ url: schema.propertyImages.url })
+    .from(schema.propertyImages)
+    .where(eq(schema.propertyImages.propertyId, propertyId));
+  await deleteStoredImages(rows.map(({ url }) => url));
 }

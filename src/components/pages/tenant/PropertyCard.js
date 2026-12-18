@@ -1,13 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { BathIcon, BedIcon, HeartIcon, MapPinIcon, PawIcon, RulerIcon } from "@/components/shared/icons";
 import { useShortlist } from "@/components/shared/useShortlist";
+import { normalizeImageUrl } from "@/lib/imageUrl.js";
 
 export default function PropertyCard({ property: p, selected = false, onSelect }) {
   const { ids, toggle } = useShortlist();
   const saved = ids.includes(p.id);
+  const image = normalizeImageUrl(p.image);
 
   return (
     <article
@@ -22,14 +23,17 @@ export default function PropertyCard({ property: p, selected = false, onSelect }
           aria-label={`View ${p.name}`}
           className="block"
         >
-          <Image
-            src={p.image}
-            alt={p.name}
-            width={800}
-            height={500}
-            className="aspect-[16/10] w-full object-cover"
-            sizes="(max-width: 768px) 100vw, 400px"
-          />
+          {image && (
+            <img
+              src={image}
+              alt={p.name}
+              width={800}
+              height={500}
+              className="aspect-[16/10] w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
+          )}
         </Link>
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-sm font-bold text-slate-900 shadow-sm">
           {p.rent}

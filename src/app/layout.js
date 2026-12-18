@@ -1,5 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { KindeProvider } from "@kinde-oss/kinde-auth-nextjs";
+import { ToastProvider } from "@/components/shared/ToastContext";
+import { Toaster } from "@/components/shared/Toast";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -25,7 +27,12 @@ export default function RootLayout({ children }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <KindeProvider>{children}</KindeProvider>
+        <KindeProvider>
+          <ToastProvider>
+            {children}
+            <Toaster />
+          </ToastProvider>
+        </KindeProvider>
       </body>
     </html>
   );
