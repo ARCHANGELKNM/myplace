@@ -42,7 +42,7 @@ export function useCapabilities() {
 
   return {
     ...roles,
-    keys: ["tenant", "landlord"],
-    hasLandlord: true,
+    keys: Object.keys(roles).filter((k) => roles[k]),
+    hasLandlord: roles.landlord,
   };
 }

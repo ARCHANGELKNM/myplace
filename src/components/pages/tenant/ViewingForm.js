@@ -6,6 +6,7 @@ import { LoginLink, RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components
 import { CalendarIcon, CheckIcon } from "@/components/shared/icons";
 import { TIME_SLOTS } from "@/lib/timeSlots";
 import { getDisplayName } from "@/lib/userDisplay";
+import { csrfFetch } from "@/lib/csrfFetch.js";
 
 const timeSlots = TIME_SLOTS;
 
@@ -47,7 +48,7 @@ export default function ViewingForm({ property }) {
     setSubmitting(true);
     setSubmitError("");
     try {
-      const res = await fetch("/api/viewings", {
+      const res = await csrfFetch("/api/viewings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

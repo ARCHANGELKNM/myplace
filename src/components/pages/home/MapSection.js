@@ -5,6 +5,7 @@ import { MapPinIcon, SearchIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
 import { distanceMiles, formatDistance } from "@/components/shared/geo";
 import { useUserLocation } from "@/components/shared/useUserLocation";
+import { csrfFetch } from "@/lib/csrfFetch.js";
 
 export default function MapSection() {
   const [properties, setProperties] = useState([]);
@@ -20,7 +21,7 @@ export default function MapSection() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/properties?status=vacant&limit=24");
+        const res = await csrfFetch("/api/properties?status=vacant&limit=24");
         if (!res.ok) return;
         const data = await res.json();
         if (cancelled) return;

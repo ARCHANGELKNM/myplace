@@ -1,9 +1,10 @@
-import { Suspense } from "react";
+"use client";
+
 import Link from "next/link";
-import { RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
 import { ArrowRightIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
-import { getCurrentUser } from "@/lib/auth";
+import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
+import { useUserLocation } from "@/components/shared/useUserLocation";
 
 const primaryClass =
   "inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200";
@@ -13,42 +14,37 @@ const secondaryClass =
 function DefaultCtas() {
   return (
     <>
-      <RegisterLink className={primaryClass}>
-        Create your free account
-        <ArrowRightIcon className="h-4 w-4" />
-      </RegisterLink>
-      <Link href="/tenant" className={secondaryClass}>
-        Browse properties
+      <Link href="/tenant" className={primaryClass}>
+        Browse listings
         <ArrowRightIcon className="h-4 w-4" />
       </Link>
-      <a href="#map" className={secondaryClass}>
-        Explore the map
-      </a>
+      <Link href="/landlord/dashboard" className={secondaryClass}>
+        List your property
+        <ArrowRightIcon className="h-4 w-4" />
+      </Link>
     </>
   );
 }
 
-async function HeroCtas() {
-  const user = await getCurrentUser();
-
-  if (user) {
-    return (
-      <>
-        <Link href="/landlord/dashboard" className={primaryClass}>
-          Go to your dashboard
-          <ArrowRightIcon className="h-4 w-4" />
-        </Link>
-        <Link href="/tenant" className={secondaryClass}>
-          Browse properties
-        </Link>
-      </>
-    );
-  }
-
-  return <DefaultCtas />;
+function AuthedCtas() {
+  return (
+    <>
+      <Link href="/tenant" className={secondaryClass}>
+        Browse listings
+        <ArrowRightIcon className="h-4 w-4" />
+      </Link>
+      <Link href="/landlord/dashboard" className={primaryClass}>
+        Go to your dashboard
+        <ArrowRightIcon className="h-4 w-4" />
+      </Link>
+    </>
+  );
 }
 
 export default function Hero() {
+  const { isAuthenticated } = useKindeBrowserClient();
+  const { location: userLocation, status: geoStatus } = useUserLocation({ autoLocate: true });
+
   return (
     <section className="relative overflow-hidden bg-slate-950 text-white">
       <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -71,9 +67,7 @@ export default function Hero() {
             and shortlist them — with transparent pricing that starts cheap.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
-            <Suspense fallback={<DefaultCtas />}>
-              <HeroCtas />
-            </Suspense>
+            {isAuthenticated ? <AuthedCtas /> : <DefaultCtas />}
           </div>
           <dl className="mt-14 grid grid-cols-3 gap-6">
             <div>
@@ -91,13 +85,26 @@ export default function Hero() {
           </dl>
         </div>
         <div className="relative hidden lg:block">
-          <GoogleMap
-            query="40.7128,-74.006"
-            zoom={14}
-            title="Map showing a sample property"
-            wrapperClassName="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl"
-            iframeClassName="aspect-video w-full border-0 block"
-          />
+          {geoStatus === "granted" && userLocation ? (
+            <GoogleMap
+              query={`${userLocation.lat},${userLocation.lng}`}
+              zoom={13}
+              title="Map centred on your current location"
+              wrapperClassName="overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl"
+              showOpenLink
+              openLinkLabel="Open my location in Google Maps"
+            />
+          ) : geoStatus === "denied" ? (
+            <p className="mt-8 text-sm text-slate-400">
+              Enable location permission to see homes near you.
+            </p>
+          ) : geoStatus === "unsupported" ? (
+              <p className="mt-8 text-sm text-slate-400">
+                This browser cannot share your location.
+              </p>
+          ) : (
+            <p className="mt-8 text-sm text-slate-400">Locating you…</p>
+          )}
         </div>
       </div>
     </section>

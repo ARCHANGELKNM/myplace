@@ -8,8 +8,9 @@ import { viewingCreateSchema } from "@/lib/validation.js";
 import { withProperties } from "@/lib/viewings.js";
 
 function randomReference(slug) {
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `NST-${slug.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)}-${suffix}`;
+  const clean = slug.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+  const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+  return `NST-${clean}-${suffix}`;
 }
 
 export const POST = handle(async (request) => {
@@ -33,7 +34,7 @@ export const POST = handle(async (request) => {
 
   const db = getDb();
   let created = null;
-  for (let attempt = 0; attempt < 5 && !created; attempt++) {
+  for (let attempt = 0; attempt < 10 && !created; attempt++) {
     try {
       const [row] = await db
         .insert(schema.viewings)

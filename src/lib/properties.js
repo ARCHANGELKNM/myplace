@@ -99,7 +99,7 @@ export async function uniqueSlug(base) {
   const db = getDb();
   let candidate = base;
   let n = 2;
-  for (;;) {
+  for (let attempt = 0; attempt < 1000; attempt++) {
     const [existing] = await db
       .select({ id: schema.properties.id })
       .from(schema.properties)
@@ -107,6 +107,7 @@ export async function uniqueSlug(base) {
     if (!existing) return candidate;
     candidate = `${base}-${n++}`;
   }
+  throw new Error(`Could not generate a unique slug for "${base}"`);
 }
 
 export async function listProperties(filters = {}) {

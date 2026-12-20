@@ -8,18 +8,22 @@ import PropertyCard from "@/components/pages/tenant/PropertyCard";
 import { useShortlist } from "@/components/shared/useShortlist";
 import { HeartIcon, MapPinIcon, SearchIcon } from "@/components/shared/icons";
 import GoogleMap from "@/components/shared/GoogleMap";
-import { distanceMiles, formatDistance } from "@/components/shared/geo";
+import { distanceMiles, formatDistance, withinRadiusKm, DEFAULT_RADIUS_KM } from "@/components/shared/geo";
 import { useUserLocation } from "@/components/shared/useUserLocation";
+import { csrfFetch } from "@/lib/csrfFetch.js";
 
 export default function TenantExplorer({ initialQuery = "" }) {
   const { ids: shortlistedIds } = useShortlist();
   const { isAuthenticated, isLoading: authLoading } = useKindeBrowserClient();
   const [query, setQuery] = useState(initialQuery);
   const [type, setType] = useState("All");
+  const [city, setCity] = useState("");
   const [minBeds, setMinBeds] = useState(0);
   const [maxRent, setMaxRent] = useState(0);
   const [petsOnly, setPetsOnly] = useState(false);
   const [shortlistOnly, setShortlistOnly] = useState(false);
+  const [nearbyOnly, setNearbyOnly] = useState(false);
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM);
   const [sort, setSort] = useState("featured");
   const [properties, setProperties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,7 +37,7 @@ export default function TenantExplorer({ initialQuery = "" }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/properties?status=vacant&limit=100");
+        const res = await csrfFetch("/api/properties?status=vacant&limit=100");
         if (!res.ok) throw new Error(`Failed to load properties (${res.status})`);
         const data = await res.json();
         if (cancelled) return;
@@ -51,6 +55,7 @@ export default function TenantExplorer({ initialQuery = "" }) {
   }, []);
 
   const types = ["All", ...new Set(properties.map((p) => p.type))];
+  const cities = ["All", ...Array.from(new Set(properties.map((p) => p.city))).sort()];
   const sortOptions = [
     { value: "featured", label: "Featured first" },
     { value: "rent-asc", label: "Rent: low to high" },
@@ -63,10 +68,12 @@ export default function TenantExplorer({ initialQuery = "" }) {
     const q = query.trim().toLowerCase();
     const filtered = properties.filter((p) => {
       if (type !== "All" && p.type !== type) return false;
+      if (city !== "All" && p.city !== city) return false;
       if (p.beds < minBeds) return false;
       if (maxRent > 0 && p.monthlyRent > maxRent) return false;
       if (petsOnly && !p.pets) return false;
       if (shortlistOnly && !shortlistedIds.includes(p.id)) return false;
+      if (nearbyOnly && userLocation && !withinRadiusKm(userLocation, p, radiusKm)) return false;
       if (q) {
         const haystack = `${p.name} ${p.address} ${p.city} ${p.type}`.toLowerCase();
         if (!haystack.includes(q)) return false;
@@ -97,7 +104,7 @@ export default function TenantExplorer({ initialQuery = "" }) {
         sorted.sort((a, b) => Number(b.featured) - Number(a.featured));
     }
     return sorted;
-  }, [query, type, minBeds, maxRent, petsOnly, shortlistOnly, sort, shortlistedIds, userLocation, properties]);
+  }, [query, type, city, minBeds, maxRent, petsOnly, shortlistOnly, nearbyOnly, radiusKm, sort, shortlistedIds, userLocation, properties]);
 
   const active = results.find((p) => p.id === activeId) || results[0] || null;
 
@@ -131,15 +138,18 @@ export default function TenantExplorer({ initialQuery = "" }) {
   function clearFilters() {
     setQuery("");
     setType("All");
+    setCity("");
     setMinBeds(0);
     setMaxRent(0);
     setPetsOnly(false);
     setShortlistOnly(false);
+    setNearbyOnly(false);
+    setRadiusKm(DEFAULT_RADIUS_KM);
     setSort("featured");
   }
 
   const hasFilters =
-    query || type !== "All" || minBeds > 0 || maxRent > 0 || petsOnly || shortlistOnly;
+    query || type !== "All" || city !== "All" || minBeds > 0 || maxRent > 0 || petsOnly || shortlistOnly || nearbyOnly;
 
   const selectClass =
     "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none";
@@ -181,6 +191,23 @@ export default function TenantExplorer({ initialQuery = "" }) {
                   className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm focus:border-indigo-400 focus:outline-none"
                 />
               </span>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                City
+              </span>
+              <select
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className={selectClass}
+                aria-label="Filter by city"
+              >
+                {cities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -278,6 +305,21 @@ export default function TenantExplorer({ initialQuery = "" }) {
               <HeartIcon className="h-4 w-4" filled={shortlistOnly} />
               Shortlisted ({shortlistedIds.length})
             </button>
+            {userLocation && (
+              <button
+                type="button"
+                onClick={() => setNearbyOnly((v) => !v)}
+                aria-pressed={nearbyOnly}
+                className={`ml-2 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  nearbyOnly
+                    ? "bg-indigo-600 text-white"
+                    : "border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                }`}
+              >
+                <MapPinIcon className="h-4 w-4" />
+                Near me (≤ {radiusKm} km)
+              </button>
+            )}
             {!authLoading && isAuthenticated && (
               <span className="text-xs text-slate-400">Saved to your account on this device</span>
             )}
@@ -320,7 +362,9 @@ export default function TenantExplorer({ initialQuery = "" }) {
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
               {shortlistOnly && shortlistedIds.length === 0
                 ? "Tap the heart on any property to shortlist it here for your viewing shortlist."
-                : "Try widening your price range, removing a bedroom minimum, or clearing the search."}
+                : nearbyOnly
+                  ? `No properties within ${radiusKm} km of you. Try increasing the radius or clearing filters.`
+                  : "Try widening your price range, removing a bedroom minimum, or clearing the search."}
             </p>
             {!authLoading && !isAuthenticated && (
               <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">

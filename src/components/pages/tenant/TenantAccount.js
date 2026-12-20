@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import PropertyCard from "@/components/pages/tenant/PropertyCard";
 import { CalendarIcon } from "@/components/shared/icons";
+import { csrfFetch } from "@/lib/csrfFetch.js";
 
 function statusClass(status) {
   if (status === "confirmed") return "bg-emerald-50 text-emerald-700";
@@ -23,9 +24,9 @@ export default function TenantAccount({ user }) {
     (async () => {
       try {
         const [shortlistRes, propertiesRes, viewingsRes] = await Promise.all([
-          fetch("/api/shortlist"),
-          fetch("/api/properties?status=all&limit=100"),
-          fetch("/api/viewings?scope=sent"),
+          csrfFetch("/api/shortlist"),
+          csrfFetch("/api/properties?status=all&limit=100"),
+          csrfFetch("/api/viewings?scope=sent"),
         ]);
         if (!shortlistRes.ok || !propertiesRes.ok || !viewingsRes.ok) {
           throw new Error("Could not load your account data. Please try again.");
@@ -54,7 +55,7 @@ export default function TenantAccount({ user }) {
     const prev = viewings;
     setViewings((cur) => cur.map((v) => (v.id === id ? { ...v, status: "cancelled" } : v)));
     try {
-      const res = await fetch(`/api/viewings/${id}`, {
+      const res = await csrfFetch(`/api/viewings/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "cancelled" }),

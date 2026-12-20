@@ -12,6 +12,8 @@ import GoogleMap, {
   googleMapsSearchUrl,
   mapsQueryForProperty,
 } from "@/components/shared/GoogleMap";
+import MapPicker from "@/components/shared/MapPicker";
+import { csrfFetch } from "@/lib/csrfFetch.js";
 import { useUserLocation } from "@/components/shared/useUserLocation";
 import { getDisplayName } from "@/lib/userDisplay";
 import { roleLabel } from "@/lib/roles";
@@ -31,7 +33,7 @@ function formatMoney(n) {
 }
 
 async function apiJson(url, options) {
-  const res = await fetch(url, {
+  const res = await csrfFetch(url, {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
@@ -111,6 +113,7 @@ function PropertyDialog({
   property,
   onSave,
 }) {
+  const [mapOpen, setMapOpen] = useState(false);
   const isEditing = !!property;
   const [name, setName] = useState(property?.name ?? "");
   const [address, setAddress] = useState(property?.address ?? "");
@@ -137,7 +140,7 @@ function PropertyDialog({
     property ? { lat: property.lat, lng: property.lng } : null,
   );
   const [addressPreviewQuery, setAddressPreviewQuery] = useState("");
-  const { status: geoStatus, locate: locateDevice, isLocating } = useUserLocation();
+  const { status: geoStatus } = useUserLocation();
   const { showError, showSuccess } = useToast();
 
   const previewQuery = capturedLocation
@@ -159,7 +162,7 @@ function PropertyDialog({
     try {
       const body = new FormData();
       body.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body });
+      const res = await csrfFetch("/api/upload", { method: "POST", body });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload.error || `Upload failed (${res.status})`);
       setImages((prev) => [...prev, payload.url]);
@@ -432,21 +435,15 @@ function PropertyDialog({
                   {images.length} photo{images.length !== 1 ? "s" : ""} — first photo is the cover. Photos are uploaded to Vercel Blob and are publicly viewable.
                 </p>
               )}
-              {images.length > 0 && (
-                <p className="mt-1.5 text-[10px] text-slate-500">
-                  {images.length} photo{images.length !== 1 ? "s" : ""} — first photo is the cover.
-                </p>
-              )}
             </div>
-            <div>
+            <div className="flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => locateDevice((coords) => setCapturedLocation(coords))}
-                disabled={isLocating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:opacity-60"
+                onClick={() => setMapOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 hover:border-indigo-400"
               >
                 <MapPinIcon className="h-3 w-3" />
-                {isLocating ? "Locating…" : capturedLocation ? "My current location ✓" : "Use my current location"}
+                Select on map
               </button>
               {geoStatus === "denied" && (
                 <p className="mt-1.5 text-[10px] text-red-600" role="status">
@@ -473,6 +470,17 @@ function PropertyDialog({
                 showOpenLink
               />
             )}
+            <MapPicker
+              open={mapOpen}
+              onClose={() => setMapOpen(false)}
+              initialLocation={capturedLocation}
+              onConfirm={({ lat, lng, address, city }) => {
+                setCapturedLocation({ lat, lng });
+                if (address && !address.trim()) setAddress(address);
+                if (city && !city.trim()) setCity(city);
+                setMapOpen(false);
+              }}
+            />
             <div className="mt-2 flex items-center justify-between gap-3">
               <button
                 type="button"
