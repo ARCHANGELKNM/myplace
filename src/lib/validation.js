@@ -47,7 +47,12 @@ export const viewingCreateSchema = z.object({
   propertySlug: z.string().trim().min(1).max(120),
   name: z.string().trim().min(1).max(160),
   email: z.string().trim().email().max(320),
-  phone: z.string().trim().max(40).nullish().transform((v) => v || null),
+  /** WhatsApp is the main contact channel, so a phone number is required. */
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Enter a valid WhatsApp number (include country code)")
+    .max(40),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")

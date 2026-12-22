@@ -184,3 +184,12 @@ export function InfoCircleIcon({ className = "" }) {
     </svg>
   );
 }
+
+export function WhatsAppIcon({ className = "" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.386 2.848 8.108 6.84 9.56" />
+      <path d="M16.5 12.5a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 .5.5v3z" />
+    </svg>
+  );
+}

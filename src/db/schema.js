@@ -30,6 +30,12 @@ export const viewingStatusEnum = pgEnum("viewing_status", [
   "cancelled",
 ]);
 
+export const communicationChannelEnum = pgEnum("communication_channel", [
+  "whatsapp",
+  "email",
+  "sms",
+]);
+
 export const users = pgTable(
   "users",
   {
@@ -45,6 +51,8 @@ export const users = pgTable(
     givenName: varchar("given_name", { length: 120 }),
     familyName: varchar("family_name", { length: 120 }),
     pictureUrl: text("picture_url"),
+    /** WhatsApp number for landlords — tenants contact them via wa.me. */
+    whatsappPhone: varchar("whatsapp_phone", { length: 40 }),
     role: userRoleEnum("role").notNull().default("tenant"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -206,6 +214,10 @@ export const viewings = pgTable(
     requestedTime: varchar("requested_time", { length: 20 }).notNull(),
     message: text("message"),
     status: viewingStatusEnum("status").notNull().default("pending"),
+    /** WhatsApp is the default/main communication channel for viewings. */
+    communicationChannel: communicationChannelEnum("communication_channel")
+      .notNull()
+      .default("whatsapp"),
     /** Set when the landlord confirms/cancels. */
     respondedAt: timestamp("responded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

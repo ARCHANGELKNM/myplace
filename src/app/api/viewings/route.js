@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth.js";
 import { getDbUser } from "@/lib/dbUser.js";
 import { errorResponse, handle, json, parseBody, validate } from "@/lib/http.js";
 import { getPropertyRowBySlug } from "@/lib/properties.js";
+import { landlordConfirmationMessage, whatsappUrl } from "@/lib/whatsapp.js";
 import { viewingCreateSchema } from "@/lib/validation.js";
 import { withProperties } from "@/lib/viewings.js";
 
@@ -33,6 +34,13 @@ export const POST = handle(async (request) => {
   }
 
   const db = getDb();
+  // Landlord's WhatsApp number — the wa.me link targets the landlord, not the tenant.
+  const [landlord] = await db
+    .select({ whatsappPhone: schema.users.whatsappPhone })
+    .from(schema.users)
+    .where(eq(schema.users.id, property.landlordId));
+  const landlordPhone = landlord?.whatsappPhone ?? null;
+
   let created = null;
   for (let attempt = 0; attempt < 10 && !created; attempt++) {
     try {
@@ -44,10 +52,11 @@ export const POST = handle(async (request) => {
           reference: randomReference(property.slug),
           contactName: data.name,
           contactEmail: data.email.trim().toLowerCase(),
-          contactPhone: data.phone,
+          contactPhone: data.phone.trim(),
           requestedDate: data.date,
           requestedTime: data.time,
           message: data.message,
+          communicationChannel: "whatsapp",
         })
         .returning();
       created = row;
@@ -59,7 +68,33 @@ export const POST = handle(async (request) => {
   if (!created) return errorResponse(500, "Could not create viewing reference");
 
   const [serialized] = await withProperties([created]);
-  return json({ viewing: serialized }, 201);
+
+  const whatsappLink = whatsappUrl(landlordPhone, landlordConfirmationMessage({
+    propertyName: property.name,
+    address: property.address,
+    city: property.city,
+    date: data.date,
+    time: data.time,
+    reference: created.reference,
+  }));
+
+  return json(
+    {
+      viewing: serialized,
+      whatsapp: {
+        link: whatsappLink ?? null,
+        message: landlordConfirmationMessage({
+          propertyName: property.name,
+          address: property.address,
+          city: property.city,
+          date: data.date,
+          time: data.time,
+          reference: created.reference,
+        }),
+      },
+    },
+    201,
+  );
 });
 
 export const GET = handle(async (request) => {

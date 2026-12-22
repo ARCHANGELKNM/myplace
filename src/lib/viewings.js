@@ -14,6 +14,7 @@ export function serializeViewing(row, property) {
     requestedTime: row.requestedTime,
     message: row.message,
     status: row.status,
+    communicationChannel: row.communicationChannel ?? "whatsapp",
     respondedAt: row.respondedAt,
     createdAt: row.createdAt,
   };

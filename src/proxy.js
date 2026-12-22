@@ -21,6 +21,17 @@ function isProtectedPath(pathname) {
 }
 
 export async function proxy(request) {
+  // 0. Enforce HTTPS in production — redirect any HTTP request before any
+  // auth/CSRF logic runs, so nothing is ever processed over plaintext.
+  if (process.env.NODE_ENV === "production") {
+    const proto = request.headers.get("x-forwarded-proto");
+    if (proto === "http") {
+      const url = request.nextUrl.clone();
+      url.protocol = "https:";
+      return NextResponse.redirect(url, 301);
+    }
+  }
+
   // 1. CSRF validation for state-changing API calls.
   if (
     request.nextUrl.pathname.startsWith("/api/") &&

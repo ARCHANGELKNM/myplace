@@ -58,6 +58,7 @@ export function serializeUser(user) {
     givenName: user.givenName,
     familyName: user.familyName,
     pictureUrl: user.pictureUrl,
+    whatsappPhone: user.whatsappPhone,
     role: user.role,
     createdAt: user.createdAt,
   };

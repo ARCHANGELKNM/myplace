@@ -44,7 +44,7 @@ export function serializeProperty(row, images = [], amenityNames = []) {
     deposit: row.depositAmount != null ? formatMoney(row.depositAmount) : formatMoney(monthlyRent),
     depositAmount: row.depositAmount,
     available: formatAvailable(row.availableFrom),
-    availableFrom: row.availableFrom,
+    availableFrom: row.availableFrom ? new Date(row.availableFrom).toISOString() : null,
     pets: row.pets,
     furnished: row.furnished,
     featured: row.featured,
@@ -162,7 +162,18 @@ export async function getPropertyBySlug(slug) {
     .where(eq(schema.properties.slug, slug));
   if (!row) return null;
   const [serialized] = await serializeProperties([row]);
-  return serialized;
+
+  // Attach the landlord's WhatsApp phone so tenants can contact them via wa.me.
+  let landlordPhone = null;
+  if (row.landlordId) {
+    const [landlord] = await db
+      .select({ whatsappPhone: schema.users.whatsappPhone })
+      .from(schema.users)
+      .where(eq(schema.users.id, row.landlordId));
+    landlordPhone = landlord?.whatsappPhone ?? null;
+  }
+
+  return { ...serialized, landlordPhone };
 }
 
 export async function getPropertyRowBySlug(slug) {

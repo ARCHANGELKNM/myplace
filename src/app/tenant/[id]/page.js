@@ -15,6 +15,7 @@ import {
   MapPinIcon,
   PawIcon,
   RulerIcon,
+  WhatsAppIcon,
 } from "@/components/shared/icons";
 import { getPropertyBySlug, listProperties } from "@/lib/properties";
 import GoogleMap, { mapsQueryForProperty } from "@/components/shared/GoogleMap";
@@ -60,12 +61,7 @@ export default async function PropertyViewingPage({ params }) {
 
   const all = await listProperties({ status: "all", limit: 200 });
   const similar = all
-    .filter((p) => p.id !== property.id)
-    .sort((a, b) => {
-      const score = (p) =>
-        (p.city === property.city ? 2 : 0) + (p.type === property.type ? 1 : 0);
-      return score(b) - score(a);
-    })
+    .filter((p) => p.id !== property.id && (p.city === property.city || p.type === property.type))
     .slice(0, 3);
 
   const facts = [
@@ -205,8 +201,30 @@ export default async function PropertyViewingPage({ params }) {
                   </div>
                 }
               >
-                <ViewingForm property={property} />
+                <ViewingForm property={property} landlordPhone={property.landlordPhone} />
               </Suspense>
+              {property.landlordPhone && (
+                <div className="rounded-2xl border border-green-200 bg-green-50 p-6">
+                  <h3 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                    <WhatsAppIcon className="h-5 w-5 text-green-600" />
+                    Contact landlord on WhatsApp
+                  </h3>
+                  <p className="mt-1.5 text-sm text-slate-600">
+                    Message the landlord of <span className="font-medium">{property.name}</span>
+                    directly on WhatsApp at{" "}
+                    <span className="font-medium text-slate-900">{property.landlordPhone}</span>.
+                  </p>
+                  <a
+                    href={`https://wa.me/${property.landlordPhone.replace(/[^0-9+]/g, "").replace(/^\+/, "")}?text=${encodeURIComponent(`Hi, I'm interested in viewing ${property.name} at ${property.address}, ${property.city}.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-green-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-600"
+                  >
+                    <WhatsAppIcon className="h-4 w-4" />
+                    Open WhatsApp chat
+                  </a>
+                </div>
+              )}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm leading-6 text-slate-600">
                 <h3 className="font-semibold text-slate-900">What happens next?</h3>
                 <ol className="mt-3 list-decimal space-y-2 pl-5">

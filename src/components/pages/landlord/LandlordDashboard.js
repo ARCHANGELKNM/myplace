@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
+import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import {
   BathIcon,
   BedIcon,
   CloseIcon,
   MapPinIcon,
+  WhatsAppIcon,
 } from "@/components/shared/icons";
 import GoogleMap, {
   googleMapsSearchUrl,
@@ -18,6 +21,7 @@ import { useUserLocation } from "@/components/shared/useUserLocation";
 import { getDisplayName } from "@/lib/userDisplay";
 import { roleLabel } from "@/lib/roles";
 import { useToast } from "@/components/shared/ToastContext";
+import { landlordConfirmationMessage, whatsappUrl } from "@/lib/whatsapp.js";
 
 const PROPERTY_TYPES = ["Villa", "Loft", "House", "Apartment", "Townhouse"];
 const MAX_IMAGES = 6;
@@ -45,6 +49,21 @@ async function apiJson(url, options) {
     throw new Error(detail || `Request failed (${res.status})`);
   }
   return payload;
+}
+
+function viewingWhatsAppLink(v) {
+  if (!v.contactPhone) return null;
+  return whatsappUrl(
+    v.contactPhone,
+    landlordConfirmationMessage({
+      propertyName: v.propertyName ?? "Property",
+      address: "",
+      city: "",
+      date: v.requestedDate,
+      time: v.requestedTime,
+      reference: v.reference,
+    }),
+  );
 }
 
 function ImagePreview({ src, onRemove, index }) {
@@ -504,12 +523,14 @@ function PropertyDialog({
   );
 }
 
-export default function LandlordDashboard({ user, roleKeys = [] }) {
+export default function LandlordDashboard({ roleKeys = [] }) {
+  const { user, isAuthenticated } = useKindeBrowserClient();
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewings, setViewings] = useState([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogProperty, setDialogProperty] = useState(null);
+  const [appointments, setAppointments] = useState([]);
   const { showError, showSuccess } = useToast();
 
   useEffect(() => {
@@ -525,7 +546,10 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
       }
       try {
         const data = await apiJson("/api/viewings?scope=received");
-        if (!cancelled) setViewings(data.viewings ?? []);
+        if (!cancelled) {
+          setViewings(data.viewings ?? []);
+          setAppointments(data.viewings ?? []);
+        }
       } catch {
         // Viewing queue is secondary; property errors surface above.
       }
@@ -536,7 +560,6 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
   }, [showError]);
 
   const totalMonthlyRent = list.reduce((sum, p) => sum + toMonthlyRent(p), 0);
-  const averageMonthlyRent = list.length ? totalMonthlyRent / list.length : 0;
   const vacantCount = list.filter((p) => p.status === "vacant").length;
 
   async function handleSave(property) {
@@ -625,24 +648,36 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
           )}
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total properties</p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{list.length}</p>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total properties</p>
+              <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{list.length}</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total monthly rent</p>
+              <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{formatMoney(totalMonthlyRent)}</p>
+            </div>
+            <Link
+              href="/dashboard/appointments"
+              className="rounded-2xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm transition-colors hover:bg-indigo-100 hover:border-indigo-300 group"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wider group-hover:text-indigo-700 transition-colors">
+                    Viewing appointments
+                  </p>
+                  <p className="mt-1.5 text-3xl font-bold tracking-tight text-indigo-700">{appointments.length}</p>
+                </div>
+                <div className="flex h-8 w-8 items-center justify-center rounded-full border border-indigo-200 bg-indigo-100 text-indigo-600 group-hover:bg-indigo-200 transition-colors">
+                  <WhatsAppIcon className="h-4 w-4" />
+                </div>
+              </div>
+            </Link>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Vacant listings</p>
+              <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{vacantCount}</p>
+            </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Total monthly rent</p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{formatMoney(totalMonthlyRent)}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Average monthly rent</p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{list.length ? formatMoney(averageMonthlyRent) : "$0"}</p>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Vacant listings</p>
-            <p className="mt-1.5 text-3xl font-bold tracking-tight text-slate-900">{vacantCount}</p>
-          </div>
-        </div>
 
         {loading && (
           <p className="mt-6 text-sm text-slate-500" role="status">
@@ -693,6 +728,17 @@ export default function LandlordDashboard({ user, roleKeys = [] }) {
                   </div>
                   {v.status === "pending" && (
                     <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const link = viewingWhatsAppLink(v);
+                          if (link) window.open(link, "_blank");
+                        }}
+                        className="rounded-full bg-green-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-green-600"
+                      >
+                        <WhatsAppIcon className="h-3 w-3 shrink-0" />
+                        WhatsApp
+                      </button>
                       <button
                         type="button"
                         onClick={() => respondToViewing(v.id, "confirmed")}

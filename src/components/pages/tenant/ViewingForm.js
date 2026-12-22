@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import { LoginLink, RegisterLink } from "@kinde-oss/kinde-auth-nextjs/components";
-import { CalendarIcon, CheckIcon } from "@/components/shared/icons";
+import { CalendarIcon, CheckIcon, WhatsAppIcon } from "@/components/shared/icons";
 import { TIME_SLOTS } from "@/lib/timeSlots";
 import { getDisplayName } from "@/lib/userDisplay";
 import { csrfFetch } from "@/lib/csrfFetch.js";
@@ -13,7 +13,7 @@ const timeSlots = TIME_SLOTS;
 const inputClass =
   "w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none";
 
-export default function ViewingForm({ property }) {
+export default function ViewingForm({ property, landlordPhone }) {
   const today = useMemo(() => new Date().toISOString().split("T")[0], []);
   const { user, isAuthenticated, isLoading } = useKindeBrowserClient();
   const [submitted, setSubmitted] = useState(null);
@@ -69,6 +69,8 @@ export default function ViewingForm({ property }) {
       setSubmitted({
         ...form,
         reference: payload.viewing?.reference ?? "",
+        whatsappLink: payload.whatsapp?.link ?? null,
+        whatsappMessage: payload.whatsapp?.message ?? null,
       });
     } catch (err) {
       setSubmitError(err.message || "Could not book this viewing. Please try again.");
@@ -86,8 +88,8 @@ export default function ViewingForm({ property }) {
     });
     return (
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6" role="status">
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500 text-white">
-          <CheckIcon className="h-5 w-5" />
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-green-500 text-white">
+          <WhatsAppIcon className="h-5 w-5" />
         </span>
         <h3 className="mt-4 text-lg font-semibold text-slate-900">Viewing requested</h3>
         <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -96,8 +98,29 @@ export default function ViewingForm({ property }) {
           <span className="font-medium text-slate-900">
             {prettyDate} at {submitted.time}
           </span>
-          . The landlord will confirm by email at {submitted.email} shortly.
+          . The landlord will WhatsApp you at{" "}
+          <span className="font-medium text-slate-900">
+            {landlordPhone ?? submitted.phone}
+          </span>
+          to confirm.
         </p>
+        {submitted.whatsappLink && (
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => {
+                window.open(submitted.whatsappLink, "_blank");
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-green-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-green-600"
+            >
+              <WhatsAppIcon className="h-4 w-4" />
+              Message landlord on WhatsApp
+            </button>
+            <p className="mt-2 text-[11px] text-slate-400 text-center">
+              Opens WhatsApp with a pre-filled message for this viewing.
+            </p>
+          </div>
+        )}
         <p className="mt-4 rounded-lg bg-white px-3 py-2 text-sm text-slate-600">
           Booking reference: <span className="font-mono font-semibold text-slate-900">{submitted.reference}</span>
         </p>
@@ -123,7 +146,7 @@ export default function ViewingForm({ property }) {
         Book a viewing
       </h3>
       <p className="mt-1.5 text-sm text-slate-500">
-        Free, no obligation. Pick a time — the landlord confirms by email.
+        Free, no obligation. Pick a time — the landlord confirms via WhatsApp.
       </p>
       {!isLoading &&
         (isAuthenticated && user ? (
@@ -168,13 +191,14 @@ export default function ViewingForm({ property }) {
           </label>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Phone
+              WhatsApp number *
             </span>
             <input
+              required
               type="tel"
               value={form.phone}
               onChange={update("phone")}
-              placeholder="(555) 010-2030"
+              placeholder="+27 82 123 4567"
               autoComplete="tel"
               className={inputClass}
             />

@@ -12,8 +12,8 @@ export const metadata = {
 };
 
 async function DashboardSection() {
-  const user = await requireUser("/landlord/dashboard");
-  return <LandlordDashboard user={user} roleKeys={[ROLE_KEYS.TENANT, ROLE_KEYS.LANDLORD]} />;
+  await requireUser("/landlord/dashboard");
+  return <LandlordDashboard roleKeys={[ROLE_KEYS.TENANT, ROLE_KEYS.LANDLORD]} />;
 }
 
 export default function DashboardPage() {
